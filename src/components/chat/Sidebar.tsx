@@ -1,16 +1,19 @@
 import {Avatar, Badge, Button, Divider, Dropdown, Tooltip} from "antd";
 import {AnimatePresence, motion} from "framer-motion";
 import {LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, PlusOutlined, SettingOutlined,} from "@ant-design/icons";
-import {useState} from "react";
+import {useEffect, useState} from "react";
 import {getCSSColors} from "../../utils/colours.ts";
 import {ChatHistory} from "./ChatHistory.tsx";
 import {logout, useAuth} from "../../store/auth.ts";
 import {GrDocumentOutlook} from "react-icons/gr";
-import {useNavigate} from "react-router-dom";
+import {useNavigate, useParams} from "react-router-dom";
+import {useChatSession} from "../../store/chatSession.ts";
 
 const Sidebar = () => {
     const navigate = useNavigate();
+    const {chatId} = useParams<{ chatId?: string }>();
     const {user} = useAuth();
+    const {setActiveChatSession} = useChatSession();
     const colors = getCSSColors();
     const [collapsed, setCollapsed] = useState(true);
     const [currentChatId, setCurrentChatId] = useState<string>();
@@ -36,9 +39,32 @@ const Sidebar = () => {
         },
     ];
 
+
+    useEffect(() => {
+        const updateCurrentChat = () => {
+            setCurrentChatId(chatId);
+        }
+
+        if (chatId) {
+            updateCurrentChat()
+        }
+    }, [chatId]);
+
+    const handleOpenNewChat = () => {
+        navigate('/chat');
+        setActiveChatSession(null);
+    }
+
     return (
-        <div
-            className={`transition-all duration-300 flex flex-col h-screen flex-shrink-0 ${collapsed ? "w-20" : "w-80"}`}
+        <motion.div
+            className="flex flex-col h-screen flex-shrink-0 overflow-hidden"
+            animate={{
+                width: collapsed ? 80 : 320,
+            }}
+            transition={{
+                duration: 0.3,
+                ease: [0.4, 0, 0.2, 1],
+            }}
             style={{
                 background: `linear-gradient(135deg, var(--color-surface) 0%, var(--color-bg) 100%)`,
                 backdropFilter: "blur(12px)",
@@ -46,21 +72,31 @@ const Sidebar = () => {
             }}
         >
             <motion.div
-                className="p-4 flex items-center justify-between"
+                className={`p-4 flex items-center ${collapsed ? 'justify-center' : 'justify-between'}`}
                 initial={false}
             >
-                <AnimatePresence mode="wait">
-                    {!collapsed && (
-                        <motion.div
-                            key="logo"
-                            className="flex items-center gap-2"
+                {!collapsed && (
+                    <motion.div
+                        className="flex items-center gap-2"
+                        initial={{opacity: 0}}
+                        animate={{opacity: 1}}
+                        exit={{opacity: 0}}
+                        transition={{
+                            duration: 0.2,
+                            ease: "easeOut",
+                        }}
+                    >
+                        <span
+                            className="font-semibold text-lg underline"
+                            style={{
+                                color: "var(--color-text)",
+                                whiteSpace: 'nowrap',
+                            }}
                         >
-                            <span className="font-semibold text-lg underline" style={{color: "var(--color-text)"}}>
-                                EurekaAI
-                            </span>
-                        </motion.div>
-                    )}
-                </AnimatePresence>
+                            EurekaAI
+                        </span>
+                    </motion.div>
+                )}
 
                 <Button
                     type="text"
@@ -83,22 +119,34 @@ const Sidebar = () => {
                 <motion.div whileHover={{y: -2}} whileTap={{scale: 0.95}}>
                     <Tooltip title={collapsed ? "New Chat" : ""} placement="right">
                         <Button
-                            icon={<PlusOutlined/>}
                             size="large"
                             block
-                            className="h-11 text-base font-medium rounded-lg !border-0 transition-all duration-200"
+                            className={`h-11 text-base font-medium rounded-lg !border-0 transition-all duration-200 flex items-center justify-center ${!collapsed ? 'gap-2' : ''}`}
                             style={{
                                 background: `linear-gradient(135deg, var(--color-primary), var(--color-accent))`,
                                 color: "white",
                                 boxShadow: `0 8px 24px ${isDark ? "rgba(91, 127, 255, 0.2)" : "rgba(99, 102, 241, 0.15)"}`,
                             }}
-                            onClick={() =>
-                                navigate('/chat', {
-                                    state: {newChat: true, timestamp: Date.now()}
-                                })
-                            }
+                            onClick={handleOpenNewChat}
                         >
-                            {!collapsed && "New Chat"}
+                            <PlusOutlined style={{fontSize: '16px'}}/>
+                            {!collapsed && (
+                                <motion.span
+                                    initial={{opacity: 0, width: 0}}
+                                    animate={{opacity: 1, width: 'auto'}}
+                                    exit={{opacity: 0, width: 0}}
+                                    transition={{
+                                        duration: 0.2,
+                                        ease: "easeOut",
+                                    }}
+                                    style={{
+                                        overflow: 'hidden',
+                                        whiteSpace: 'nowrap',
+                                    }}
+                                >
+                                    New Chat
+                                </motion.span>
+                            )}
                         </Button>
                     </Tooltip>
                 </motion.div>
@@ -123,24 +171,40 @@ const Sidebar = () => {
                     style={{background: "var(--color-surface-elevated)"}}
                 >
                     <Button
-                        icon={<SettingOutlined/>}
                         block
                         type="text"
                         size="large"
-                        className="justify-start rounded-lg h-10 transition-all duration-200"
+                        className={`rounded-lg h-10 transition-all duration-200 flex items-center ${collapsed ? 'justify-center' : 'justify-start gap-2'}`}
                         style={{
                             color: "var(--color-text)",
                             background: "transparent",
                         }}
                     >
-                        {!collapsed && "Settings"}
+                        <SettingOutlined style={{fontSize: '16px'}}/>
+                        {!collapsed && (
+                            <motion.span
+                                initial={{opacity: 0, width: 0}}
+                                animate={{opacity: 1, width: 'auto'}}
+                                exit={{opacity: 0, width: 0}}
+                                transition={{
+                                    duration: 0.2,
+                                    ease: "easeOut",
+                                }}
+                                style={{
+                                    overflow: 'hidden',
+                                    whiteSpace: 'nowrap',
+                                }}
+                            >
+                                Settings
+                            </motion.span>
+                        )}
                     </Button>
                 </motion.div>
 
                 {user && (
                     <Dropdown menu={{items: userMenu}} trigger={["click"]} placement="topCenter">
                         <motion.div
-                            className="flex items-center gap-3 p-2 rounded-lg cursor-pointer transition-all duration-50"
+                            className={`flex items-center p-2 rounded-lg cursor-pointer transition-all duration-50 ${collapsed ? 'justify-center' : 'gap-3'}`}
                             whileHover={{
                                 background: "var(--color-hover)",
                             }}
@@ -163,10 +227,10 @@ const Sidebar = () => {
                                 {!collapsed && (
                                     <motion.div
                                         key="user-info"
-                                        initial={{opacity: 0, x: -10}}
+                                        initial={{opacity: 0, x: -20}}
                                         animate={{opacity: 1, x: 0}}
-                                        exit={{opacity: 0, x: -10}}
-                                        transition={{duration: 0.2}}
+                                        exit={{opacity: 0, x: -20}}
+                                        transition={{duration: 0.2, ease: "easeOut"}}
                                         className="flex-1 min-w-0"
                                     >
                                         <p className="text-sm font-medium truncate"
@@ -184,7 +248,7 @@ const Sidebar = () => {
                     </Dropdown>
                 )}
             </div>
-        </div>
+        </motion.div>
     );
 };
 

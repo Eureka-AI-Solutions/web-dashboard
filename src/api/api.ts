@@ -7,7 +7,7 @@ const getApiURL = (env: "local" | "prod") => {
         case "local":
             return 'http://localhost:8080/api';
         case "prod":
-            return 'https://api.example.com';
+            return 'https://api.example.com/api';
         default:
             return 'http://localhost:8080/api';
     }

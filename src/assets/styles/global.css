@@ -25,20 +25,21 @@
 
 /* === LIGHT THEME === */
 :root[data-theme="light"] {
-    --color-bg: #fafafa;
+    --color-bg: #f8f9fd;
     --color-surface: #ffffff;
     --color-primary: #6366f1;
-    --color-accent: #14b8a6;
-    --color-text: #1f1f1f;
-    --color-surface-elevated: rgba(0, 0, 0, 0.04);
-    --color-hover: rgba(0, 0, 0, 0.08);
-    --color-disabled: #d1d5db;
+    --color-accent: #ec4899;
+    --color-text: #1e293b;
+    --color-text-secondary: #64748b;
+    --color-surface-elevated: rgba(99, 102, 241, 0.04);
+    --color-hover: rgba(99, 102, 241, 0.08);
+    --color-disabled: #e2e8f0;
 
     /* Gradient overlays for light theme */
     --gradient-primary-rgb: 99, 102, 241;
-    --gradient-accent-rgb: 20, 184, 166;
-    --gradient-primary-opacity: 0.04;
-    --gradient-accent-opacity: 0.05;
+    --gradient-accent-rgb: 236, 72, 153;
+    --gradient-primary-opacity: 0.06;
+    --gradient-accent-opacity: 0.04;
 
     color-scheme: light;
 }
@@ -68,4 +69,22 @@ button:disabled:hover,
 .ant-btn[disabled]:hover {
     background-color: var(--color-disabled) !important;
     box-shadow: none !important;
+}
+
+.custom-checkbox .ant-checkbox-inner {
+    border-color: var(--color-hover) !important;
+    background-color: transparent !important;
+}
+
+.custom-checkbox .ant-checkbox-checked .ant-checkbox-inner {
+    background-color: var(--color-primary) !important;
+    border-color: var(--color-primary) !important;
+}
+
+.custom-checkbox:hover .ant-checkbox-inner {
+    border-color: var(--color-primary) !important;
+}
+
+.custom-checkbox .ant-checkbox-checked::after {
+    border-color: var(--color-primary) !important;
 }

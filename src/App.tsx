@@ -1,4 +1,4 @@
-import {createBrowserRouter, RouterProvider} from 'react-router-dom'
+import {createBrowserRouter, Navigate, RouterProvider} from 'react-router-dom'
 import {ThemeProvider} from "./providers/ThemeProvider.tsx";
 import {lazy, Suspense} from "react";
 import {LoadingFallback} from "./components/shared/LoadingFallback.tsx";
@@ -24,7 +24,9 @@ const router = createBrowserRouter([
         path: "/",
         element: <MainLayout/>,
         children: [
+            { index: true, element: <Navigate to="chat" replace /> },
             {path: "chat", element: <ChatArea/>},
+            {path: "chat/:chatId", element: <ChatArea/>},
             {path: "documents", element: <Documents/>},
         ]
     },
