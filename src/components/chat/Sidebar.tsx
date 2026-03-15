@@ -7,6 +7,7 @@ import {ChatHistory} from "./ChatHistory.tsx";
 import {logout, useAuth} from "../../store/auth.ts";
 import {GrDocumentOutlook} from "react-icons/gr";
 import {useNavigate, useParams} from "react-router-dom";
+import logo from "../../assets/logo.svg";
 import {useChatSession} from "../../store/chatSession.ts";
 
 const Sidebar = () => {
@@ -72,12 +73,12 @@ const Sidebar = () => {
             }}
         >
             <motion.div
-                className={`p-4 flex items-center ${collapsed ? 'justify-center' : 'justify-between'}`}
+                className={`p-4 pb-0 flex items-center ${collapsed ? 'justify-center' : 'justify-between'}`}
                 initial={false}
             >
                 {!collapsed && (
                     <motion.div
-                        className="flex items-center gap-2"
+                        className="flex items-center"
                         initial={{opacity: 0}}
                         animate={{opacity: 1}}
                         exit={{opacity: 0}}
@@ -86,14 +87,15 @@ const Sidebar = () => {
                             ease: "easeOut",
                         }}
                     >
+                        <img className="w-[30px] h-[30px]" src={logo} alt="Logo" />
                         <span
-                            className="font-semibold text-lg underline"
+                            className="font-semibold text-lg"
                             style={{
                                 color: "var(--color-text)",
                                 whiteSpace: 'nowrap',
                             }}
                         >
-                            EurekaAI
+                            Eureka AI
                         </span>
                     </motion.div>
                 )}
@@ -121,7 +123,7 @@ const Sidebar = () => {
                         <Button
                             size="large"
                             block
-                            className={`h-11 text-base font-medium rounded-lg !border-0 transition-all duration-200 flex items-center justify-center ${!collapsed ? 'gap-2' : ''}`}
+                            className={`h-11 mt-5 text-base font-medium rounded-lg !border-0 transition-all duration-200 flex items-center justify-center ${!collapsed ? 'gap-2' : ''}`}
                             style={{
                                 background: `linear-gradient(135deg, var(--color-primary), var(--color-accent))`,
                                 color: "white",

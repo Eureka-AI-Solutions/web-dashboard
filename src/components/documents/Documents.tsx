@@ -1,19 +1,32 @@
-import {useEffect, useState} from "react";
-import {Button, Card, Empty, message, Modal, Tooltip, Typography, Upload} from "antd";
-import {DeleteOutlined, DownloadOutlined, EyeOutlined, FilePdfOutlined, PlusOutlined} from "@ant-design/icons";
+import {useEffect, useState, useCallback} from "react";
+import {Button, Card, Empty, message, Modal, Popconfirm, Tooltip, Typography, Upload, Progress} from "antd";
+import {DeleteOutlined, DownloadOutlined, EyeOutlined, FilePdfOutlined, PlusOutlined, CheckCircleOutlined, LoadingOutlined, ExclamationCircleOutlined, ClockCircleOutlined} from "@ant-design/icons";
 import {motion} from "framer-motion";
 import {api} from "../../api/api";
-import type {Document} from "../../types/document";
+import type {Document, DocumentStatus} from "../../types/document";
 import {BsFiletypeDocx} from "react-icons/bs";
 import moment from "moment";
 import {LoadingFallback} from "../shared/LoadingFallback.tsx";
 import {EditModal} from "./EditModal.tsx";
-import {useModal} from "../../hooks/useModal.tsx";
+import {useDocumentStatusStream} from "../../hooks/useDocumentStatusStream";
 
 const {Title, Text} = Typography;
 
+const getStatusInfo = (status: DocumentStatus) => {
+    switch (status) {
+        case 'ready':
+            return {icon: <CheckCircleOutlined />, color: '#22c55e', label: 'Ready'};
+        case 'processing':
+            return {icon: <LoadingOutlined spin />, color: '#3b82f6', label: 'Processing'};
+        case 'failed':
+            return {icon: <ExclamationCircleOutlined />, color: '#ef4444', label: 'Failed'};
+        case 'pending':
+        default:
+            return {icon: <ClockCircleOutlined />, color: '#f59e0b', label: 'Pending'};
+    }
+};
+
 const Documents = () => {
-    const {showConfirm} = useModal();
     const [documents, setDocuments] = useState<Document[]>([]);
     const [uploading, setUploading] = useState(false);
     const [previewModal, setPreviewModal] = useState(false);
@@ -24,16 +37,25 @@ const Documents = () => {
     const [editModalOpen, setEditModalOpen] = useState(false);
     const [editingDocumentId, setEditingDocumentId] = useState<string | null>(null);
 
-    console.log(documents)
-
-    const loadDocuments = async () => {
+    const loadDocuments = useCallback(async () => {
         const res = await api.get("/v1/documents");
         setDocuments(res.data);
-    };
+    }, []);
+
+    // Handle SSE status updates
+    const handleStatusUpdate = useCallback((update: { documentId: string; status: string; progress: number }) => {
+        setDocuments(prev => prev.map(doc =>
+            doc.id === update.documentId
+                ? { ...doc, status: update.status as DocumentStatus, progress: update.progress }
+                : doc
+        ));
+    }, []);
+
+    useDocumentStatusStream(handleStatusUpdate);
 
     useEffect(() => {
         loadDocuments();
-    }, []);
+    }, [loadDocuments]);
 
     const uploadProps = {
         accept: ".pdf,.txt,.docx",
@@ -79,17 +101,15 @@ const Documents = () => {
     }
 
     const deleteDocument = async (id: string) => {
-        showConfirm("Are you sure you want to delete this document?", async () => {
-            try {
-                await api.delete(`/v1/documents/${id}`);
-            } catch (e) {
-                console.log(e);
-                message.error("Failed to delete document");
-                return;
-            }
-            message.success("Document deleted");
-            await loadDocuments();
-        })
+        try {
+            await api.delete(`/v1/documents/${id}`);
+        } catch (e) {
+            console.log(e);
+            message.error("Failed to delete document");
+            return;
+        }
+        message.success("Document deleted");
+        await loadDocuments();
     };
 
     const previewDocument = async (doc: Document) => {
@@ -207,6 +227,7 @@ const Documents = () => {
                         type="primary"
                         icon={<PlusOutlined/>}
                         loading={uploading}
+                        disabled={uploading}
                         className="rounded-lg"
                         style={{
                             background: "var(--color-primary)",
@@ -271,6 +292,32 @@ const Documents = () => {
                                     </Text>
                                 </div>
 
+                                {/* Status indicator */}
+                                {doc.status === 'processing' ? (
+                                    <div className="mb-4">
+                                        <Progress
+                                            percent={doc.progress}
+                                            size="small"
+                                            strokeColor={{
+                                                '0%': '#3b82f6',
+                                                '100%': '#22c55e',
+                                            }}
+                                        />
+                                        <div className="text-xs mt-1" style={{color: '#3b82f6'}}>
+                                            Processing...
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div className="flex items-center gap-2 mb-4">
+                                        <span style={{color: getStatusInfo(doc.status).color, fontSize: '14px'}}>
+                                            {getStatusInfo(doc.status).icon}
+                                        </span>
+                                        <span className="text-xs" style={{color: getStatusInfo(doc.status).color}}>
+                                            {getStatusInfo(doc.status).label}
+                                        </span>
+                                    </div>
+                                )}
+
                                 <div
                                     className="text-xs opacity-50 mb-4 pb-4 border-b border-gray-200 dark:border-gray-700">
                                     Uploaded {moment.utc(doc.createdAt).local().fromNow(true)} ago
@@ -302,15 +349,18 @@ const Documents = () => {
                                                 onClick={() => downloadDocument(doc.id)}
                                             />
                                         </Tooltip>
-                                        <Tooltip title="Delete">
+                                        <Popconfirm title="Delete document?"
+                                                    onConfirm={() => deleteDocument(doc.id)}
+                                                    okText="Yes"
+                                                    okButtonProps={{danger: true}}
+                                                    cancelText="No">
                                             <Button
                                                 type="text"
                                                 size="small"
                                                 icon={<DeleteOutlined/>}
                                                 danger
-                                                onClick={() => deleteDocument(doc.id)}
                                             />
-                                        </Tooltip>
+                                        </Popconfirm>
                                     </div>
                                 </div>
                             </Card>

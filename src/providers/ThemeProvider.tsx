@@ -24,7 +24,7 @@ export const ThemeProvider = ({children}: { children: React.ReactNode }) => {
             <Tooltip title={`Switch to ${theme === "light" ? "dark" : "light"} mode`}>
                 <button
                     onClick={toggleTheme}
-                    className="cursor-pointer fixed top-4 right-4 p-3 rounded-full bg-[var(--color-surface)] border border-white/10 shadow-xl transition hover:opacity-75"
+                    className="cursor-pointer fixed top-4 right-4 p-3 rounded-full bg-[var(--color-surface)] border border-white/10 shadow-xl transition hover:opacity-75 z-50"
                 >
                     {theme === "light" ? (
                         <Moon strokeWidth={2} className="w-5 h-5 text-[var(--color-primary)]"/>

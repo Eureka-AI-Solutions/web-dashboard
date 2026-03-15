@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from "react";
+import {useEffect, useRef, useState, useCallback} from "react";
 import {message} from "antd";
 import {motion} from "framer-motion";
 import {api} from "../../api/api.ts";
@@ -19,19 +19,31 @@ import {LoadingFallback} from "../shared/LoadingFallback.tsx";
 import {MessageList} from "./MessageList.tsx";
 import {fetchSessions} from "../../utils/apiHelpers.ts";
 import {ChatTextarea} from "./ChatTextarea.tsx";
+import {SessionDocumentBar} from "./SessionDocumentBar.tsx";
+import {DocumentPreviewPanel} from "./DocumentPreviewPanel.tsx";
+import type {Document} from "../../types/document.ts";
 
 const ChatArea = () => {
     const navigate = useNavigate();
     const {chatId} = useParams<{ chatId?: string }>();
-    const {activeChatSession, setActiveChatSession, setChatSessionHistory} = useChatSession();
+    const {
+        activeChatSession,
+        setActiveChatSession,
+        setChatSessionHistory,
+        sessionDocumentIds,
+        setSessionDocumentIds,
+    } = useChatSession();
     const {user, accessToken} = useAuth();
     const [messages, setMessages] = useState<Message[]>([]);
     const [input, setInput] = useState("");
     const [messagesLoading, setMessagesLoading] = useState(false);
     const [isStreaming, setIsStreaming] = useState(false);
-    const [selectedDocumentIds, setSelectedDocumentIds] = useState<string[]>([]);
+    const [isLoadingResponse, setIsLoadingResponse] = useState(false);
+    const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+    const [previewDoc, setPreviewDoc] = useState<Document | null>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<any>(null);
+    const eventSourceRef = useRef<EventSource | null>(null);
 
     const scrollToBottom = () => {
         messagesEndRef.current?.scrollIntoView({behavior: "auto"});
@@ -46,16 +58,8 @@ const ChatArea = () => {
                     content: lastMessage.content + text,
                 };
                 return [...prevMessages.slice(0, -1), updatedMessage];
-            } else {
-                const newMessage: Message = {
-                    id: `temp-${Date.now()}`,
-                    content: text,
-                    sender: SENDER_ASSISTANT,
-                    sessionId: activeChatSession?.id || "",
-                    createdAt: new Date().toISOString(),
-                };
-                return [...prevMessages, newMessage];
             }
+            return prevMessages;
         });
 
         requestAnimationFrame(() => {
@@ -102,6 +106,7 @@ const ChatArea = () => {
                 await loadMessages(activeChatSession.id);
             } else {
                 setMessages([]);
+                setSessionDocumentIds([]);
             }
             setTimeout(() => scrollToBottom(), 0);
             setMessagesLoading(false);
@@ -147,6 +152,7 @@ const ChatArea = () => {
                 `${api.defaults.baseURL}/v1/chat/stream?message_id=${messageId}&session_id=${sessionId}&token=${accessToken}`,
                 {withCredentials: true}
             );
+            eventSourceRef.current = event;
 
             setMessages(prev => [
                 ...prev,
@@ -163,42 +169,73 @@ const ChatArea = () => {
                 setIsStreaming(true);
             });
 
+            let firstChunk = true;
             event.addEventListener("message", (e) => {
+                if (firstChunk) {
+                    setIsLoadingResponse(false);
+                    firstChunk = false;
+                }
                 const chunk = JSON.parse(e.data);
                 addMessageStream(chunk);
             });
 
-            event.addEventListener("done", () => {
+            event.addEventListener("done", async () => {
                 setIsStreaming(false);
+                setIsLoadingResponse(false);
+                eventSourceRef.current = null;
                 event.close();
+                // Reload messages to get citations after streaming completes
+                await loadMessages(sessionId);
                 setTimeout(() => inputRef.current?.focus?.(), 0);
             });
 
-            event.addEventListener("error", (e) => {
-                console.log("Stream error event:", e);
+            event.addEventListener("error", (e: any) => {
+                console.error("Stream error event:", e);
                 setIsStreaming(false);
-                message.error("Streaming connection error.");
+                setIsLoadingResponse(false);
+                eventSourceRef.current = null;
+                const errorMsg = e?.data || "Something went wrong. Please try again.";
+                message.error(errorMsg);
                 event.close();
+                // Reload messages to clean up the empty streaming message
+                loadMessages(sessionId);
             });
 
         } catch (error) {
             console.error("Error streaming response:", error);
+            setIsStreaming(false);
+            setIsLoadingResponse(false);
             message.error("Failed to stream response.");
         }
     };
 
+    const handleStopStreaming = useCallback(() => {
+        if (eventSourceRef.current) {
+            eventSourceRef.current.close();
+            eventSourceRef.current = null;
+        }
+        setIsStreaming(false);
+        setIsLoadingResponse(false);
+        // Reload to get whatever was saved so far
+        if (activeChatSession?.id) {
+            loadMessages(activeChatSession.id);
+        }
+    }, [activeChatSession?.id]);
+
     const handleSend = async () => {
         if (!input.trim() || isStreaming) return;
+        setIsLoadingResponse(true);
 
         const newMessage: CreateMessageRequest = {
             content: input.trim(),
             sender: SENDER_USER,
             sessionId: activeChatSession?.id || "",
             userId: user?.id,
-            documentIds: selectedDocumentIds,
+            documentIds: sessionDocumentIds,
         };
 
         setInput("");
+        setEditingMessageId(null);
 
         try {
             const response: AxiosResponse<CreateMessageResponse> = await api.post("/v1/chat/message", newMessage);
@@ -221,60 +258,105 @@ const ChatArea = () => {
         }
     };
 
-    const handleDocumentsSelected = (documentIds: string[]) => {
-        setSelectedDocumentIds(documentIds);
-    };
+    const handleRemoveDocument = useCallback((id: string) => {
+        setSessionDocumentIds(sessionDocumentIds.filter(docId => docId !== id));
+        // Close preview if this doc was being previewed
+        setPreviewDoc(prev => prev?.id === id ? null : prev);
+    }, [sessionDocumentIds, setSessionDocumentIds]);
+
+    const handleDocumentsChanged = useCallback((documentIds: string[]) => {
+        setSessionDocumentIds(documentIds);
+    }, [setSessionDocumentIds]);
+
+    const handleDocumentClick = useCallback((doc: Document) => {
+        // Toggle: click same doc again to close
+        setPreviewDoc(prev => prev?.id === doc.id ? null : doc);
+    }, []);
+
+    const handleEditMessage = useCallback((messageId: string, content: string) => {
+        setInput(content);
+        setEditingMessageId(messageId);
+        setTimeout(() => inputRef.current?.focus?.(), 0);
+    }, []);
+
+    const handleCancelEdit = useCallback(() => {
+        setInput("");
+        setEditingMessageId(null);
+    }, []);
 
     if (messagesLoading) {
         return <LoadingFallback/>;
     }
 
     return (
-        <div className="flex flex-col h-screen">
-            <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 flex flex-col">
-                {messages?.length === 0 ? (
-                    <div className="flex-1 flex flex-col items-center justify-center">
-                        <motion.div
-                            initial={{opacity: 0, y: 20}}
-                            animate={{opacity: 1, y: 0}}
-                            transition={{duration: 0.5}}
-                            className="text-center"
-                        >
-                            <h2
-                                className="text-5xl sm:text-6xl font-bold mb-4"
-                                style={{
-                                    background: "linear-gradient(135deg, var(--color-primary), var(--color-accent))",
-                                    WebkitBackgroundClip: "text",
-                                    WebkitTextFillColor: "transparent",
-                                    backgroundClip: "text",
-                                }}
+        <div className="flex h-screen">
+            <div className="flex flex-col flex-1 min-w-0">
+                <SessionDocumentBar
+                    documentIds={sessionDocumentIds}
+                    onRemoveDocument={handleRemoveDocument}
+                    onDocumentsChanged={handleDocumentsChanged}
+                    onDocumentClick={handleDocumentClick}
+                    activePreviewId={previewDoc?.id || null}
+                    disabled={isStreaming}
+                />
+                <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 flex flex-col">
+                    {messages?.length === 0 ? (
+                        <div className="flex-1 flex flex-col items-center justify-center">
+                            <motion.div
+                                initial={{opacity: 0, y: 20}}
+                                animate={{opacity: 1, y: 0}}
+                                transition={{duration: 0.5}}
+                                className="text-center"
                             >
-                                What can I help you with?
-                            </h2>
-                            <p
-                                className="text-lg sm:text-xl"
-                                style={{color: "var(--color-text)", opacity: 0.7}}
-                            >
-                                Ask me anything, and I'll do my best to help.
-                            </p>
-                        </motion.div>
-                    </div>
-                ) : (
-                    <div className="max-w-3xl mx-auto space-y-4 w-full" key={chatId || 'new'}>
-                        <MessageList messages={messages} isStreaming={isStreaming}/>
-                        <div ref={messagesEndRef}/>
-                    </div>
-                )}
+                                <h2
+                                    className="text-5xl sm:text-6xl font-bold mb-4"
+                                    style={{
+                                        background: "linear-gradient(135deg, var(--color-primary), var(--color-accent))",
+                                        WebkitBackgroundClip: "text",
+                                        WebkitTextFillColor: "transparent",
+                                        backgroundClip: "text",
+                                    }}
+                                >
+                                    What can I help you with?
+                                </h2>
+                                <p
+                                    className="text-lg sm:text-xl"
+                                    style={{color: "var(--color-text)", opacity: 0.7}}
+                                >
+                                    Ask me anything, and I'll do my best to help.
+                                </p>
+                            </motion.div>
+                        </div>
+                    ) : (
+                        <div className="max-w-3xl mx-auto space-y-4 w-full" key={chatId || 'new'}>
+                            <MessageList
+                                messages={messages}
+                                isStreaming={isStreaming}
+                                isLoadingResponse={isLoadingResponse}
+                                onEditMessage={handleEditMessage}
+                            />
+                            <div ref={messagesEndRef}/>
+                        </div>
+                    )}
+                </div>
+
+                <ChatTextarea
+                    inputRef={inputRef}
+                    input={input}
+                    isStreaming={isStreaming}
+                    setInput={setInput}
+                    handleSend={handleSend}
+                    onStopStreaming={handleStopStreaming}
+                    hasDocuments={sessionDocumentIds.length > 0}
+                    isEditing={editingMessageId !== null}
+                    onCancelEdit={handleCancelEdit}
+                />
             </div>
 
-            <ChatTextarea
-                selectedDocumentIds={selectedDocumentIds}
-                inputRef={inputRef}
-                input={input}
-                isStreaming={isStreaming}
-                setInput={setInput}
-                handleSend={handleSend}
-                handleDocumentsSelected={handleDocumentsSelected}
+            {/* Right preview panel */}
+            <DocumentPreviewPanel
+                document={previewDoc}
+                onClose={() => setPreviewDoc(null)}
             />
         </div>
     );
