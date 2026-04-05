@@ -43,54 +43,17 @@ export const ChatTextarea: React.FC<ChatTextareaProps> = ({
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
-              style={{
-                overflow: "hidden",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                borderRadius: "12px",
-                background: "rgba(var(--color-primary-rgb), 0.1)",
-                border: "1px solid var(--color-primary)",
-                marginBottom: "12px",
-              }}
+              className="overflow-hidden flex items-center justify-between rounded-xl bg-[rgba(var(--color-primary-rgb),0.1)] border border-[var(--color-primary)] mb-3"
             >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "8px",
-                  fontSize: "0.85rem",
-                  color: "var(--color-primary)",
-                  fontWeight: 500,
-                  padding: "4px 12px",
-                }}
-              >
+              <div className="flex items-center gap-2 text-[0.85rem] text-[var(--color-primary)] font-medium py-1 px-3">
                 <EditOutlined />
                 Editing message
               </div>
               <button
                 onClick={onCancelEdit}
-                style={{
-                  background: "none",
-                  border: "none",
-                  cursor: "pointer",
-                  color: "var(--color-text)",
-                  opacity: 0.6,
-                  padding: "4px",
-                  display: "flex",
-                  alignItems: "center",
-                  borderRadius: "4px",
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.opacity = "1";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.opacity = "0.6";
-                }}
+                className="bg-transparent border-0 cursor-pointer text-[var(--color-text)] opacity-60 p-1 flex items-center rounded hover:opacity-100 transition-opacity duration-150"
               >
-                <CloseOutlined
-                  style={{ fontSize: "12px", marginRight: "12px" }}
-                />
+                <CloseOutlined style={{ fontSize: "12px", marginRight: "12px" }} />
               </button>
             </motion.div>
           )}
@@ -98,7 +61,7 @@ export const ChatTextarea: React.FC<ChatTextareaProps> = ({
 
         {/* Main input container */}
         <div
-          className={`border transition-colors ease-out ${
+          className={`border transition-colors ease-out bg-[var(--color-surface)] rounded-2xl p-3 ${
             isFocused
               ? "border-[var(--color-text)]"
               : "border-transparent hover:border-[var(--color-text)]"
@@ -108,11 +71,6 @@ export const ChatTextarea: React.FC<ChatTextareaProps> = ({
             if (!e.currentTarget.contains(e.relatedTarget)) {
               setIsFocused(false);
             }
-          }}
-          style={{
-            background: "var(--color-surface)",
-            borderRadius: "16px",
-            padding: "12px",
           }}
         >
           <div className="flex gap-3 items-end">
@@ -196,29 +154,14 @@ export const ChatTextarea: React.FC<ChatTextareaProps> = ({
 
         {/* Helper text */}
         <p
-          className="text-xs mt-3 text-center"
-          style={{ color: "var(--color-text)", opacity: 0.5 }}
+          className="text-xs mt-3 text-center opacity-50 text-[var(--color-text)]"
         >
           Press{" "}
-          <kbd
-            className="px-2 py-1 rounded text-xs"
-            style={{
-              background: "var(--color-surface)",
-              border: "1px solid var(--color-border)",
-              color: "var(--color-text)",
-            }}
-          >
+          <kbd className="px-2 py-1 rounded text-xs bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)]">
             Enter
           </kbd>{" "}
           to {isEditing ? "resend" : "send"} &bull;{" "}
-          <kbd
-            className="px-2 py-1 rounded text-xs"
-            style={{
-              background: "var(--color-surface)",
-              border: "1px solid var(--color-border)",
-              color: "var(--color-text)",
-            }}
-          >
+          <kbd className="px-2 py-1 rounded text-xs bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)]">
             Shift + Enter
           </kbd>{" "}
           for new line
@@ -226,14 +169,7 @@ export const ChatTextarea: React.FC<ChatTextareaProps> = ({
             <>
               {" "}
               &bull;{" "}
-              <kbd
-                className="px-2 py-1 rounded text-xs"
-                style={{
-                  background: "var(--color-surface)",
-                  border: "1px solid var(--color-border)",
-                  color: "var(--color-text)",
-                }}
-              >
+              <kbd className="px-2 py-1 rounded text-xs bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)]">
                 Esc
               </kbd>{" "}
               to cancel

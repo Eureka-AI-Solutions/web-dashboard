@@ -1,99 +1,73 @@
 import { useEffect, useState, useCallback } from "react";
 import {
   Button,
-  Card,
-  Empty,
   message,
   Modal,
   Popconfirm,
-  Tooltip,
-  Typography,
-  Upload,
   Progress,
-  Popover,
+  Tooltip,
+  Upload,
 } from "antd";
 import {
   DeleteOutlined,
-  DownloadOutlined,
+  EditOutlined,
   EyeOutlined,
   FilePdfOutlined,
-  CheckCircleOutlined,
   LoadingOutlined,
-  ExclamationCircleOutlined,
-  ClockCircleOutlined,
-  CloudUploadOutlined,
+  UploadOutlined,
   SyncOutlined,
+  FileOutlined,
 } from "@ant-design/icons";
 import { motion } from "framer-motion";
 import { api } from "../../api/api";
 import type { Document, DocumentStatus } from "../../types/document";
 import { BsFiletypeDocx } from "react-icons/bs";
 import moment from "moment";
-import { LoadingFallback } from "../shared/LoadingFallback.tsx";
-import { EditModal } from "./EditModal.tsx";
+import { LoadingFallback } from "../shared/LoadingFallback";
+import { EditModal } from "./EditModal";
 import { useDocumentStatusStream } from "../../hooks/useDocumentStatusStream";
-import { useTheme } from "../../hooks/useTheme.tsx";
+import useSkeleton from "../../hooks/useSkeleton";
+import Skeleton from "../shared/Skeleton";
 
-const { Title, Text } = Typography;
+const statusConfig: Record<
+  DocumentStatus,
+  { label: string; color: string; bg: string }
+> = {
+  ready: { label: "Ready", color: "#16a34a", bg: "rgba(22, 163, 74, 0.1)" },
+  processing: {
+    label: "Processing",
+    color: "#2563eb",
+    bg: "rgba(37, 99, 235, 0.1)",
+  },
+  failed: { label: "Failed", color: "#dc2626", bg: "rgba(220, 38, 38, 0.1)" },
+  pending: { label: "Pending", color: "#d97706", bg: "rgba(217, 119, 6, 0.1)" },
+};
 
-const getStatusInfo = (status: DocumentStatus) => {
-  switch (status) {
-    case "ready":
-      return {
-        icon: <CheckCircleOutlined />,
-        color: "#16a34a",
-        darkColor: "#22c55e",
-        background: "#dcfce7",
-        darkBackground: "#14532d",
-        label: "Ready",
-      };
-    case "processing":
-      return {
-        icon: <LoadingOutlined spin />,
-        color: "#2563eb",
-        darkColor: "#93c5fd",
-        background: "#dbeafe",
-        darkBackground: "#1e3a5f",
-        label: "Processing",
-      };
-    case "failed":
-      return {
-        icon: <ExclamationCircleOutlined />,
-        color: "#dc2626",
-        darkColor: "#f87171",
-        background: "#fee2e2",
-        darkBackground: "#7f1d1d",
-        label: "Failed",
-      };
-    case "pending":
-    default:
-      return {
-        icon: <ClockCircleOutlined />,
-        color: "#d97706",
-        darkColor: "#fcd34d",
-        background: "#fef3c7",
-        darkBackground: "#78350f",
-        label: "Pending",
-      };
-  }
+const getFileIcon = (doc: Document) => {
+  if (doc.ext.toLowerCase().includes("pdf")) return <FilePdfOutlined />;
+  if (doc.ext === "docx" || doc.ext.includes("wordprocessingml"))
+    return <BsFiletypeDocx />;
+  return <FileOutlined />;
 };
 
 const { Dragger } = Upload;
 
 const Documents = () => {
   const [documents, setDocuments] = useState<Document[]>([]);
+  const [documentsLoading, setDocumentsLoading] = useState(true);
+  const skeletonRows = useSkeleton(documentsLoading, 5);
+  const skeletonCards = useSkeleton(documentsLoading, 4);
   const [uploading, setUploading] = useState(false);
+  const [retryingId, setRetryingId] = useState<string | null>(null);
   const [previewModal, setPreviewModal] = useState(false);
   const [previewDoc, setPreviewDoc] = useState<Document | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
-  const [retryingProcessing, setRetryingProcessing] = useState(false);
-  const [previewContent, setPreviewContent] = useState<string>("");
-  const [previewError, setPreviewError] = useState<string>("");
+  const [previewContent, setPreviewContent] = useState("");
+  const [previewError, setPreviewError] = useState("");
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editingDocumentId, setEditingDocumentId] = useState<string | null>(
     null,
   );
-  const { theme } = useTheme();
 
   const handleStatusUpdate = useCallback(
     (update: { documentId: string; status: string; progress: number }) => {
@@ -114,43 +88,35 @@ const Documents = () => {
 
   useDocumentStatusStream(handleStatusUpdate);
 
-  const getStatusBg = (status: DocumentStatus) =>
-    theme === "dark"
-      ? getStatusInfo(status).darkBackground
-      : getStatusInfo(status).background;
-  const getStatusColor = (status: DocumentStatus) =>
-    theme === "dark"
-      ? getStatusInfo(status).darkColor
-      : getStatusInfo(status).darkColor;
-
-  const handleLoadDocuments = useCallback(async () => {
-    const res = await api.get("/v1/documents");
-    setDocuments(res.data);
+  const loadDocuments = useCallback(async () => {
+    setDocumentsLoading(true);
+    try {
+      const res = await api.get("/v1/documents");
+      setDocuments(res.data);
+    } finally {
+      setDocumentsLoading(false);
+    }
   }, []);
 
   useEffect(() => {
-    handleLoadDocuments();
-  }, [handleLoadDocuments]);
+    loadDocuments();
+  }, [loadDocuments]);
 
   const uploadProps = {
     accept: ".pdf,.txt,.docx",
     showUploadList: false,
-    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-    // @ts-expect-error
-    customRequest: async (options) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    customRequest: async (options: any) => {
       const form = new FormData();
       form.append("file", options.file);
-
       setUploading(true);
-
       try {
         await api.post("/v1/documents/upload", form, {
           headers: { "Content-Type": "multipart/form-data" },
         });
-
         options.onSuccess?.("ok");
         message.success("Document uploaded");
-        await handleLoadDocuments();
+        await loadDocuments();
       } catch (err) {
         options.onError?.(err);
         message.error("Failed to upload document");
@@ -163,28 +129,21 @@ const Documents = () => {
   const handleDownload = async (id: string) => {
     try {
       const response = await api.get(`/v1/documents/${id}`);
-      if (response.data?.url) {
-        window.open(response.data.url, "_blank");
-      } else {
-        message.error("No download URL received from server");
-      }
-    } catch (e) {
-      console.log(e);
+      if (response.data?.url) window.open(response.data.url, "_blank");
+      else message.error("No download URL received");
+    } catch {
       message.error("Failed to download document");
-      return;
     }
   };
 
   const handleDelete = async (id: string) => {
     try {
       await api.delete(`/v1/documents/${id}`);
-    } catch (e) {
-      console.log(e);
+      message.success("Document deleted");
+      await loadDocuments();
+    } catch {
       message.error("Failed to delete document");
-      return;
     }
-    message.success("Document deleted");
-    await handleLoadDocuments();
   };
 
   const handlePreview = async (doc: Document) => {
@@ -193,373 +152,320 @@ const Documents = () => {
     setPreviewLoading(true);
     setPreviewError("");
     setPreviewContent("");
-
     try {
       const response = await api.get(`/v1/documents/${doc.id}`);
-      if (response.data?.url) {
-        setPreviewContent(response.data.url);
-      } else {
-        setPreviewError("No preview URL received from server");
-      }
-    } catch (err) {
-      console.log(err);
-      setPreviewError(
-        "Failed to load document preview. The URL may have expired.",
-      );
+      if (response.data?.url) setPreviewContent(response.data.url);
+      else setPreviewError("No preview URL received");
+    } catch {
+      setPreviewError("Failed to load preview. The URL may have expired.");
     } finally {
       setPreviewLoading(false);
     }
   };
 
-  const handleRetryProcessing = async (id: string) => {
-    setRetryingProcessing(true);
+  const handleRetry = async (id: string) => {
+    setRetryingId(id);
     try {
       await api.post(`/v1/documents/${id}/retry-processing`);
-    } catch (e) {
-      console.log("Failed to retry document processing:", e);
-      message.error("Failed to retry document processing");
+    } catch {
+      message.error("Failed to retry processing");
     } finally {
-      setRetryingProcessing(false);
+      setRetryingId(null);
     }
   };
 
-  const getFileIcon = (doc: Document) => {
-    if (doc.ext.includes("pdf")) {
-      return <FilePdfOutlined />;
-    } else if (
-      doc.ext === "docx" ||
-      doc.ext.includes("wordprocessingml.document")
-    ) {
-      return <BsFiletypeDocx />;
-    } else {
-      return <Text className="text-lg font-semibold !text-white">TXT</Text>;
-    }
-  };
-
-  const renderPreviewContent = () => {
-    if (previewError) {
+  const renderPreview = () => {
+    if (previewError)
       return (
         <div className="text-red-500 text-center py-10">{previewError}</div>
       );
-    }
-
-    if (!previewContent) {
+    if (!previewContent)
       return (
-        <div className="text-gray-500 text-center py-10">
+        <div className="text-[var(--color-text-secondary)] text-center py-10">
           No preview available
         </div>
       );
-    }
 
     const ext = previewDoc?.ext.toLowerCase();
-
-    if (ext?.includes("pdf")) {
-      return (
-        <iframe
-          src={previewContent}
-          style={{ width: "100%", height: "70vh", border: "none" }}
-          title="PDF Preview"
-        />
-      );
-    }
-
-    if (ext === "docx" || ext?.includes("wordprocessingml.document")) {
-      const officeViewerUrl = `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(previewContent)}`;
-
-      return (
-        <iframe
-          src={officeViewerUrl}
-          style={{ width: "100%", height: "70vh", border: "none" }}
-          title="DOCX Preview"
-        />
-      );
-    }
-
-    if (ext?.includes("txt") || ext?.includes("text/plain")) {
-      return (
-        <iframe
-          src={previewContent}
-          style={{ width: "100%", height: "70vh", border: "none" }}
-          title="TXT Preview"
-        />
-      );
-    }
+    const iframeSrc =
+      ext?.includes("docx") || ext?.includes("wordprocessingml")
+        ? `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(previewContent)}`
+        : previewContent;
 
     return (
-      <div className="text-gray-500 text-center py-10">
-        Preview not supported for this file type.
+      <iframe
+        src={iframeSrc}
+        className="w-full border-0"
+        style={{ height: "70vh" }}
+        title="Document Preview"
+      />
+    );
+  };
+
+  const renderDocumentStatus = (doc: Document) => {
+    const status = statusConfig[doc.status] ?? statusConfig.pending;
+    if (doc.status === "processing") {
+      return (
+        <div>
+          <div
+            className="inline-flex items-center gap-[5px] px-2 py-[3px] rounded-md text-[0.78rem] font-semibold mb-1"
+            style={{ background: status.bg, color: status.color }}
+          >
+            <span className="rounded-full w-[5px] h-[5px] bg-current" />
+            {status.label}
+          </div>
+          <Progress
+            percent={doc.progress}
+            size="small"
+            strokeColor="#3b82f6"
+            showInfo={false}
+            style={{ maxWidth: "90px" }}
+          />
+        </div>
+      );
+    }
+    return (
+      <div className="flex items-center gap-1.5">
+        <span
+          className="inline-flex items-center gap-[5px] px-2 py-[3px] rounded-md text-[0.78rem] font-semibold"
+          style={{ background: status.bg, color: status.color }}
+        >
+          <span className="rounded-full w-[5px] h-[5px] bg-current" />
+          {status.label}
+        </span>
+        {doc.status === "failed" && (
+          <Tooltip title="Retry processing">
+            <button
+              onClick={() => handleRetry(doc.id)}
+              className="bg-transparent border-0 cursor-pointer text-[var(--color-text-secondary)] flex items-center p-0.5"
+            >
+              <SyncOutlined
+                spin={retryingId === doc.id}
+                style={{ fontSize: "13px" }}
+              />
+            </button>
+          </Tooltip>
+        )}
       </div>
     );
   };
 
-  const handleEdit = (docId: string) => {
-    setEditingDocumentId(docId);
-    setEditModalOpen(true);
-  };
+  const renderActions = (doc: Document) => (
+    <div className="flex items-center gap-0.5">
+      <Tooltip title="Edit">
+        <Button
+          type="text"
+          size="small"
+          icon={<EditOutlined />}
+          onClick={() => {
+            setEditingDocumentId(doc.id);
+            setEditModalOpen(true);
+          }}
+          style={{ color: "var(--color-text-secondary)" }}
+        />
+      </Tooltip>
+      <Tooltip title="Preview">
+        <Button
+          type="text"
+          size="small"
+          icon={<EyeOutlined />}
+          onClick={() => handlePreview(doc)}
+          style={{ color: "var(--color-text-secondary)" }}
+        />
+      </Tooltip>
+      <Tooltip title="Download">
+        <Button
+          type="text"
+          size="small"
+          icon={<UploadOutlined rotate={180} />}
+          onClick={() => handleDownload(doc.id)}
+          style={{ color: "var(--color-text-secondary)" }}
+        />
+      </Tooltip>
+      <Popconfirm
+        title="Delete this document?"
+        onConfirm={() => handleDelete(doc.id)}
+        okText="Delete"
+        okButtonProps={{ danger: true }}
+        cancelText="Cancel"
+      >
+        <Button type="text" size="small" icon={<DeleteOutlined />} danger />
+      </Popconfirm>
+    </div>
+  );
 
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      className="p-10"
+      className="py-6 sm:py-8 px-4 sm:px-10 h-full overflow-y-auto"
     >
-      <div className="flex flex-col gap-6 mb-10">
+      {/* Page header */}
+      <div className="flex items-start justify-between mb-6 sm:mb-7 gap-3">
         <div>
-          <Title level={2} className="m-0 mb-2">
-            Documents
-          </Title>
-          <Text style={{ opacity: 0.65, fontSize: "14px" }}>
-            Upload and manage files for your RAG assistant and chat context.
-          </Text>
+          <h1 className="text-[1.3rem] sm:text-[1.6rem] font-bold text-[var(--color-text)] m-0 mb-1">
+            Knowledge Library
+          </h1>
+          <p className="text-sm text-[var(--color-text-secondary)] m-0 hidden sm:block">
+            Manage the documents your AI assistant can search and reason over.
+          </p>
         </div>
 
+        <Upload {...uploadProps} disabled={uploading}>
+          <Button
+            type="primary"
+            icon={<UploadOutlined />}
+            loading={uploading}
+            style={{ borderRadius: "8px", fontWeight: 600 }}
+          >
+            <span className="hidden sm:inline">
+              {uploading ? "Uploading…" : "Upload files"}
+            </span>
+            <span className="sm:hidden">{uploading ? "…" : "Upload"}</span>
+          </Button>
+        </Upload>
+      </div>
+
+      {skeletonRows || skeletonCards ? (
+        <>
+          <div className="hidden sm:block bg-[var(--color-surface)] rounded-xl border border-[var(--color-border)] overflow-hidden">
+            {skeletonRows?.map((i) => (
+              <Skeleton.DocumentRow key={i} />
+            ))}
+          </div>
+          <div className="sm:hidden flex flex-col gap-3">
+            {skeletonCards?.map((i) => (
+              <Skeleton.DocumentCard key={i} />
+            ))}
+          </div>
+        </>
+      ) : documents.length === 0 ? (
         <Dragger
           {...uploadProps}
           disabled={uploading}
+          className="upload-dragger"
           style={{
             background: "var(--color-surface)",
-            border: "2px dashed var(--color-border, rgba(255,255,255,0.1))",
             borderRadius: "16px",
-            padding: "24px 16px",
-            transition: "all 0.2s ease",
+            padding: "40px 16px",
           }}
-          className="upload-dragger"
         >
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: "8px",
-            }}
-          >
-            <div
-              style={{
-                width: "48px",
-                height: "48px",
-                borderRadius: "14px",
-                background:
-                  "linear-gradient(135deg, var(--color-primary), var(--color-accent))",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                marginBottom: "4px",
-              }}
-            >
+          <div className="flex flex-col items-center gap-[10px]">
+            <div className="w-[52px] h-[52px] rounded-[14px] bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-accent)] flex items-center justify-center">
               {uploading ? (
                 <LoadingOutlined
-                  spin
                   style={{ color: "#fff", fontSize: "22px" }}
+                  spin
                 />
               ) : (
-                <CloudUploadOutlined
-                  style={{ color: "#fff", fontSize: "22px" }}
-                />
+                <UploadOutlined style={{ color: "#fff", fontSize: "22px" }} />
               )}
             </div>
-            <div
-              style={{
-                color: "var(--color-text)",
-                fontWeight: 600,
-                fontSize: "0.95rem",
-              }}
-            >
-              {uploading
-                ? "Uploading..."
-                : "Drop files here or click to upload"}
+            <div className="font-semibold text-[var(--color-text)] text-[0.95rem]">
+              Drop files here or click to upload
             </div>
-            <div
-              style={{
-                color: "var(--color-text)",
-                opacity: 0.4,
-                fontSize: "0.8rem",
-              }}
-            >
+            <div className="text-[var(--color-text-secondary)] text-[0.8rem]">
               Supports PDF, DOCX, and TXT files
             </div>
           </div>
         </Dragger>
-      </div>
-
-      {!documents || documents.length === 0 ? (
-        <div className="flex justify-center mt-20">
-          <Empty description="No documents yet" style={{ opacity: 0.6 }} />
-        </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-          {documents.map((doc) => (
-            <motion.div
-              key={doc.id}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.2 }}
-            >
-              <Card
-                className="rounded-xl bg-[var(--color-surface)] shadow-md transition-shadow duration-200 h-full"
-                bodyStyle={{
-                  padding: "16px",
-                  display: "flex",
-                  flexDirection: "column",
-                  height: "100%",
-                }}
+        <>
+          {/* Desktop table, hidden on mobile */}
+          <div className="hidden sm:block bg-[var(--color-surface)] rounded-xl border border-[var(--color-border)] overflow-hidden">
+            <div className="grid grid-cols-[1fr_140px_140px_140px_100px] px-5 py-[10px] border-b border-[var(--color-border)] text-[0.78rem] font-semibold text-[var(--color-text-secondary)] uppercase tracking-[0.04em]">
+              <div>Name</div>
+              <div>Type</div>
+              <div>Status</div>
+              <div>Updated</div>
+              <div className="text-right">Actions</div>
+            </div>
+
+            {documents.map((doc, index) => (
+              <motion.div
+                key={doc.id}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2, delay: index * 0.03 }}
+                className={`grid grid-cols-[1fr_180px_140px_140px_100px] px-5 py-[14px] items-center transition-colors duration-150 hover:bg-[var(--color-surface-elevated)] ${index < documents.length - 1 ? "border-b border-[var(--color-border)]" : ""}`}
               >
-                <div
-                  className="w-14 h-14 rounded-lg flex items-center justify-center text-white text-2xl mb-4"
-                  style={{
-                    background:
-                      "linear-gradient(135deg, var(--color-primary), var(--color-accent))",
-                  }}
-                >
-                  {getFileIcon(doc)}
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-accent)] flex items-center justify-center text-white text-[15px] shrink-0">
+                    {getFileIcon(doc)}
+                  </div>
+                  <span className="text-sm font-medium text-[var(--color-text)] whitespace-nowrap overflow-hidden text-ellipsis">
+                    {doc.name}
+                  </span>
                 </div>
+                <div className="text-[0.8rem] text-[var(--color-text-secondary)] font-medium">
+                  {doc.ext.toUpperCase().replace(".", "")}
+                </div>
+                <div>{renderDocumentStatus(doc)}</div>
+                <div className="text-[0.8rem] text-[var(--color-text-secondary)]">
+                  {moment.utc(doc.createdAt).local().fromNow()}
+                </div>
+                <div className="flex items-center justify-end gap-0.5">
+                  {renderActions(doc)}
+                </div>
+              </motion.div>
+            ))}
+          </div>
 
-                <div className="flex-1 min-w-0 mb-3 flex flex-col">
-                  <Tooltip title={doc.name}>
-                    <Text
-                      strong
-                      /* eslint-disable-next-line @typescript-eslint/ban-ts-comment */
-                      // @ts-expect-error
-                      ellipsis={{ rows: 2 }}
-                      className="text-sm mb-1"
-                    >
+          {/* Mobile card list, visible only on mobile */}
+          <div className="sm:hidden flex flex-col gap-3">
+            {documents.map((doc, index) => (
+              <motion.div
+                key={doc.id}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2, delay: index * 0.03 }}
+                className="bg-[var(--color-surface)] rounded-xl border border-[var(--color-border)] p-4"
+              >
+                <div className="flex items-start gap-3 mb-3">
+                  <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-accent)] flex items-center justify-center text-white text-[16px] shrink-0">
+                    {getFileIcon(doc)}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-semibold text-[var(--color-text)] break-words leading-tight mb-1">
                       {doc.name}
-                    </Text>
-                  </Tooltip>
-                  <Text
-                    type="secondary"
-                    style={{ fontSize: "12px", opacity: 0.6 }}
-                    ellipsis
-                  >
-                    {doc.ext.toUpperCase()}
-                  </Text>
-                </div>
-
-                {/* Status indicator */}
-                {doc.status === "processing" ? (
-                  <div className="mb-4">
-                    <Progress
-                      percent={doc.progress}
-                      size="small"
-                      strokeColor="#3b82f6"
-                    />
-                    <div
-                      className="text-xs mt-1"
-                      style={{
-                        padding: "0.5em",
-                        borderRadius: "0.5em",
-                        width: "max-content",
-                        color: getStatusColor(doc.status),
-                        backgroundColor: getStatusBg(doc.status),
-                        fontWeight: "bold",
-                      }}
-                    >
-                      Processing...
                     </div>
-                  </div>
-                ) : (
-                  <div className="flex gap-2 items-center">
-                    <div
-                      className="flex items-center gap-2 max-w-max px-2 py-1 rounded-md font-bold"
-                      style={{
-                        backgroundColor: getStatusBg(doc.status),
-                      }}
-                    >
-                      <span
-                        style={{
-                          color: getStatusColor(doc.status),
-                          fontSize: "14px",
-                        }}
-                      >
-                        {getStatusInfo(doc.status).icon}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[0.72rem] font-medium text-[var(--color-text-secondary)] uppercase">
+                        {doc.ext.replace(".", "")}
                       </span>
-                      <span
-                        className="text-xs"
-                        style={{
-                          color: getStatusColor(doc.status),
-                        }}
-                      >
-                        {getStatusInfo(doc.status).label}
+                      <span className="text-[var(--color-text-secondary)] opacity-40">
+                        ·
+                      </span>
+                      <span className="text-[0.72rem] text-[var(--color-text-secondary)]">
+                        {moment.utc(doc.createdAt).local().fromNow()}
                       </span>
                     </div>
-                    {getStatusInfo(doc.status).label === "Failed" && (
-                      <Popover trigger="hover" content="Retry processing">
-                        <span onClick={() => handleRetryProcessing(doc.id)}>
-                          <SyncOutlined
-                            className="cursor-pointer"
-                            spin={retryingProcessing}
-                          />
-                        </span>
-                      </Popover>
-                    )}
                   </div>
-                )}
-
-                <div className="text-xs mt-4 opacity-50 mb-4 pb-4 border-b border-gray-200 dark:border-gray-700">
-                  Uploaded {moment.utc(doc.createdAt).local().fromNow(true)} ago
                 </div>
-
                 <div className="flex items-center justify-between">
-                  <Button type="primary" onClick={() => handleEdit(doc.id)}>
-                    Edit
-                  </Button>
-                  <div className="flex gap-2 justify-end">
-                    <Tooltip title="Preview">
-                      <Button
-                        type="text"
-                        size="small"
-                        icon={<EyeOutlined />}
-                        className="text-green-500 hover:text-green-600"
-                        onClick={() => handlePreview(doc)}
-                      />
-                    </Tooltip>
-                    <Tooltip title="Download">
-                      <Button
-                        type="text"
-                        size="small"
-                        icon={<DownloadOutlined />}
-                        className="text-blue-500 hover:text-blue-600"
-                        onClick={() => handleDownload(doc.id)}
-                      />
-                    </Tooltip>
-                    <Popconfirm
-                      title="Delete document?"
-                      onConfirm={() => handleDelete(doc.id)}
-                      okText="Yes"
-                      okButtonProps={{ danger: true }}
-                      cancelText="No"
-                    >
-                      <Button
-                        type="text"
-                        size="small"
-                        icon={<DeleteOutlined />}
-                        danger
-                      />
-                    </Popconfirm>
-                  </div>
+                  {renderDocumentStatus(doc)}
+                  {renderActions(doc)}
                 </div>
-              </Card>
-            </motion.div>
-          ))}
-        </div>
+              </motion.div>
+            ))}
+          </div>
+        </>
       )}
 
       <Modal
         title={`Preview: ${previewDoc?.name}`}
         open={previewModal}
         onCancel={() => setPreviewModal(false)}
-        width={900}
-        footer={[
-          <Button key="close" onClick={() => setPreviewModal(false)}>
-            Close
-          </Button>,
-        ]}
+        width="min(900px, 95vw)"
+        style={{ top: 20 }}
+        footer={<Button onClick={() => setPreviewModal(false)}>Close</Button>}
       >
         {previewLoading ? (
-          <div className="flex justify-center items-center h-64">
+          <div className="flex justify-center items-center h-[240px]">
             <LoadingFallback />
           </div>
         ) : (
-          renderPreviewContent()
+          renderPreview()
         )}
       </Modal>
 
@@ -567,7 +473,7 @@ const Documents = () => {
         id={editingDocumentId}
         open={editModalOpen}
         setOpen={setEditModalOpen}
-        loadDocuments={handleLoadDocuments}
+        loadDocuments={loadDocuments}
       />
     </motion.div>
   );

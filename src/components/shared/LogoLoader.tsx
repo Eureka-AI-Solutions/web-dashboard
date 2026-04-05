@@ -56,7 +56,7 @@ const tileAnimations = [
 
 export default function LogoLoader() {
     return (
-        <svg viewBox="0 0 79 79" style={{ width: 40, height: 40, overflow: "visible" }}>
+        <svg viewBox="0 0 79 79" className="w-10 h-10 overflow-visible">
             {tiles.map((tile, i) => {
                 const anim = tileAnimations[i];
                 return (

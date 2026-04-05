@@ -1,12 +1,12 @@
-import Sidebar from "../components/chat/Sidebar";
-import {Outlet} from "react-router-dom";
-import {useAuth} from "../store/auth";
-import {useEffect} from "react";
-import {api} from "../api/api";
-import {LoadingFallback} from "./shared/LoadingFallback.tsx";
+import { Outlet } from "react-router-dom";
+import { useAuth } from "../store/auth";
+import { useEffect } from "react";
+import { api } from "../api/api";
+import { LoadingFallback } from "./shared/LoadingFallback";
+import TopNavbar from "./TopNavbar";
 
 const MainLayout = () => {
-    const {user} = useAuth();
+    const { user } = useAuth();
 
     useEffect(() => {
         if (!user) {
@@ -21,9 +21,9 @@ const MainLayout = () => {
     if (!user) return <LoadingFallback />;
 
     return (
-        <div className="flex min-h-screen">
-            <Sidebar />
-            <div className="flex-1 overflow-y-auto">
+        <div className="flex flex-col h-screen">
+            <TopNavbar />
+            <div className="flex-1 overflow-hidden">
                 <Outlet />
             </div>
         </div>

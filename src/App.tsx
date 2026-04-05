@@ -11,6 +11,7 @@ const ResetPassword = lazy(() => import("./components/auth/reset-password/ResetP
 const VerifyEmail = lazy(() => import("./components/auth/VerifyEmail.tsx"));
 const Documents = lazy(() => import("./components/documents/Documents.tsx"));
 const ChatArea = lazy(() => import("./components/chat/ChatArea.tsx"));
+const Profile = lazy(() => import("./components/Profile.tsx"));
 const MainLayout = lazy(() => import("./components/MainLayout.tsx"));
 const NotFound = lazy(() => import("./NotFound.tsx"));
 
@@ -28,6 +29,7 @@ const router = createBrowserRouter([
             {path: "chat", element: <ChatArea/>},
             {path: "chat/:chatId", element: <ChatArea/>},
             {path: "documents", element: <Documents/>},
+            {path: "profile", element: <Profile/>},
         ]
     },
 

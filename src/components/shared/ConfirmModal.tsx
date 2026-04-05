@@ -33,7 +33,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> =
                 cancelButtonProps={{type: "primary"}}
                 keyboard={true}
             >
-                <Space size="middle" style={{display: "flex", alignItems: "center"}}>
+                <Space size="middle" className="flex items-center">
                     <CircleAlert color="#fa8c16" size={32}/>
                     <Text strong style={{fontSize: 16}}>
                         {title}

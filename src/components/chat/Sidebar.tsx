@@ -1,257 +1,526 @@
-import {Avatar, Badge, Button, Divider, Dropdown, Tooltip} from "antd";
-import {AnimatePresence, motion} from "framer-motion";
-import {LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined, PlusOutlined, SettingOutlined,} from "@ant-design/icons";
-import {useEffect, useState} from "react";
-import {getCSSColors} from "../../utils/colours.ts";
-import {ChatHistory} from "./ChatHistory.tsx";
-import {logout, useAuth} from "../../store/auth.ts";
-import {GrDocumentOutlook} from "react-icons/gr";
-import {useNavigate, useParams} from "react-router-dom";
-import logo from "../../assets/logo.svg";
-import {useChatSession} from "../../store/chatSession.ts";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
+import Skeleton from "../shared/Skeleton";
+import {
+  Badge,
+  Checkbox,
+  Empty,
+  message as antdMessage,
+  Popover,
+  Progress,
+  Tooltip,
+} from "antd";
+import {
+  FilePdfOutlined,
+  FileWordOutlined,
+  FileTextOutlined,
+  FileOutlined,
+  CloseOutlined,
+  PlusOutlined,
+  LoadingOutlined,
+  CheckCircleOutlined,
+  ExclamationCircleOutlined,
+  ClockCircleOutlined,
+  MessageOutlined,
+} from "@ant-design/icons";
+import { motion, AnimatePresence } from "framer-motion";
+import { useNavigate } from "react-router-dom";
+import { api } from "../../api/api";
+import type { Document, DocumentStatus } from "../../types/document";
+import { useDocumentStatusStream } from "../../hooks/useDocumentStatusStream";
+import { useChatSession } from "../../store/chatSession";
+import { ChatHistory } from "./ChatHistory";
 
-const Sidebar = () => {
-    const navigate = useNavigate();
-    const {chatId} = useParams<{ chatId?: string }>();
-    const {user} = useAuth();
-    const {setActiveChatSession} = useChatSession();
-    const colors = getCSSColors();
-    const [collapsed, setCollapsed] = useState(true);
-    const [currentChatId, setCurrentChatId] = useState<string>();
+interface SourcesPanelProps {
+  documentIds: string[];
+  onRemoveDocument: (id: string) => void;
+  onDocumentsChanged: (ids: string[]) => void;
+  onDocumentClick?: (doc: Document) => void;
+  activePreviewId?: string | null;
+  disabled?: boolean;
+  currentChatId?: string;
+  isMobile?: boolean;
+  onMobileClose?: () => void;
+  initialTab?: Tab;
+}
 
-    const isDark = colors.primary.includes("7f") || colors.primary.includes("ff");
-
-    const userMenu = [
-        {
-            key: "documents",
-            label: "Documents",
-            icon: <GrDocumentOutlook/>,
-            onClick: () => navigate('/documents'),
-        },
-        {
-            key: "logout",
-            label: "Log out",
-            onClick: () => {
-                logout();
-                navigate('/login');
-            },
-            icon: <LogoutOutlined/>,
-            danger: true,
-        },
-    ];
-
-
-    useEffect(() => {
-        const updateCurrentChat = () => {
-            setCurrentChatId(chatId);
-        }
-
-        if (chatId) {
-            updateCurrentChat()
-        }
-    }, [chatId]);
-
-    const handleOpenNewChat = () => {
-        navigate('/chat');
-        setActiveChatSession(null);
-    }
-
-    return (
-        <motion.div
-            className="flex flex-col h-screen flex-shrink-0 overflow-hidden"
-            animate={{
-                width: collapsed ? 80 : 320,
-            }}
-            transition={{
-                duration: 0.3,
-                ease: [0.4, 0, 0.2, 1],
-            }}
-            style={{
-                background: `linear-gradient(135deg, var(--color-surface) 0%, var(--color-bg) 100%)`,
-                backdropFilter: "blur(12px)",
-                borderRight: `1px solid ${isDark ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.08)"}`,
-            }}
-        >
-            <motion.div
-                className={`p-4 pb-0 flex items-center ${collapsed ? 'justify-center' : 'justify-between'}`}
-                initial={false}
-            >
-                {!collapsed && (
-                    <motion.div
-                        className="flex items-center"
-                        initial={{opacity: 0}}
-                        animate={{opacity: 1}}
-                        exit={{opacity: 0}}
-                        transition={{
-                            duration: 0.2,
-                            ease: "easeOut",
-                        }}
-                    >
-                        <img className="w-[30px] h-[30px]" src={logo} alt="Logo" />
-                        <span
-                            className="font-semibold text-lg"
-                            style={{
-                                color: "var(--color-text)",
-                                whiteSpace: 'nowrap',
-                            }}
-                        >
-                            Eureka AI
-                        </span>
-                    </motion.div>
-                )}
-
-                <Button
-                    type="text"
-                    size="large"
-                    icon={collapsed ? <MenuUnfoldOutlined/> : <MenuFoldOutlined/>}
-                    onClick={() => setCollapsed(!collapsed)}
-                    className="text-base"
-                    style={{color: "var(--color-text)"}}
-                />
-            </motion.div>
-
-            <Divider
-                className="!my-3"
-                style={{
-                    borderColor: isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.08)",
-                }}
-            />
-
-            <div className="px-4 pb-4">
-                <motion.div whileHover={{y: -2}} whileTap={{scale: 0.95}}>
-                    <Tooltip title={collapsed ? "New Chat" : ""} placement="right">
-                        <Button
-                            size="large"
-                            block
-                            className={`h-11 mt-5 text-base font-medium rounded-lg !border-0 transition-all duration-200 flex items-center justify-center ${!collapsed ? 'gap-2' : ''}`}
-                            style={{
-                                background: `linear-gradient(135deg, var(--color-primary), var(--color-accent))`,
-                                color: "white",
-                                boxShadow: `0 8px 24px ${isDark ? "rgba(91, 127, 255, 0.2)" : "rgba(99, 102, 241, 0.15)"}`,
-                            }}
-                            onClick={handleOpenNewChat}
-                        >
-                            <PlusOutlined style={{fontSize: '16px'}}/>
-                            {!collapsed && (
-                                <motion.span
-                                    initial={{opacity: 0, width: 0}}
-                                    animate={{opacity: 1, width: 'auto'}}
-                                    exit={{opacity: 0, width: 0}}
-                                    transition={{
-                                        duration: 0.2,
-                                        ease: "easeOut",
-                                    }}
-                                    style={{
-                                        overflow: 'hidden',
-                                        whiteSpace: 'nowrap',
-                                    }}
-                                >
-                                    New Chat
-                                </motion.span>
-                            )}
-                        </Button>
-                    </Tooltip>
-                </motion.div>
-            </div>
-
-            <ChatHistory
-                collapsed={collapsed}
-                onSelectChat={setCurrentChatId}
-                currentChatId={currentChatId}
-            />
-
-            <div
-                className="p-4 space-y-3 border-t"
-                style={{
-                    borderColor: isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.08)",
-                }}
-            >
-                <motion.div
-                    className="rounded-lg overflow-hidden"
-                    whileHover={{background: "var(--color-hover)"}}
-                    whileTap={{scale: 0.98}}
-                    style={{background: "var(--color-surface-elevated)"}}
-                >
-                    <Button
-                        block
-                        type="text"
-                        size="large"
-                        className={`rounded-lg h-10 transition-all duration-200 flex items-center ${collapsed ? 'justify-center' : 'justify-start gap-2'}`}
-                        style={{
-                            color: "var(--color-text)",
-                            background: "transparent",
-                        }}
-                    >
-                        <SettingOutlined style={{fontSize: '16px'}}/>
-                        {!collapsed && (
-                            <motion.span
-                                initial={{opacity: 0, width: 0}}
-                                animate={{opacity: 1, width: 'auto'}}
-                                exit={{opacity: 0, width: 0}}
-                                transition={{
-                                    duration: 0.2,
-                                    ease: "easeOut",
-                                }}
-                                style={{
-                                    overflow: 'hidden',
-                                    whiteSpace: 'nowrap',
-                                }}
-                            >
-                                Settings
-                            </motion.span>
-                        )}
-                    </Button>
-                </motion.div>
-
-                {user && (
-                    <Dropdown menu={{items: userMenu}} trigger={["click"]} placement="topCenter">
-                        <motion.div
-                            className={`flex items-center p-2 rounded-lg cursor-pointer transition-all duration-50 ${collapsed ? 'justify-center' : 'gap-3'}`}
-                            whileHover={{
-                                background: "var(--color-hover)",
-                            }}
-                            whileTap={{scale: 0.98}}
-                        >
-                            <Badge dot color="var(--color-primary)" offset={[-4, 4]}>
-                                <Avatar
-                                    size={36}
-                                    className="font-semibold flex items-center justify-center flex-shrink-0"
-                                    style={{
-                                        background: `linear-gradient(135deg, var(--color-primary), var(--color-accent))`,
-                                        color: "white",
-                                    }}
-                                >
-                                    {user?.fullName ? user.fullName.charAt(0).toUpperCase() : "U"}
-                                </Avatar>
-                            </Badge>
-
-                            <AnimatePresence mode="wait">
-                                {!collapsed && (
-                                    <motion.div
-                                        key="user-info"
-                                        initial={{opacity: 0, x: -20}}
-                                        animate={{opacity: 1, x: 0}}
-                                        exit={{opacity: 0, x: -20}}
-                                        transition={{duration: 0.2, ease: "easeOut"}}
-                                        className="flex-1 min-w-0"
-                                    >
-                                        <p className="text-sm font-medium truncate"
-                                           style={{color: "var(--color-text)"}}>
-                                            {user?.fullName}
-                                        </p>
-                                        <p className="text-xs truncate" style={{color: "var(--color-text-secondary)"}}>
-                                            {user?.email}
-                                        </p>
-                                    </motion.div>
-                                )}
-                            </AnimatePresence>
-
-                        </motion.div>
-                    </Dropdown>
-                )}
-            </div>
-        </motion.div>
-    );
+const getFileIcon = (ext: string) => {
+  switch (ext?.toLowerCase()) {
+    case "pdf":
+      return <FilePdfOutlined />;
+    case "doc":
+    case "docx":
+      return <FileWordOutlined />;
+    case "txt":
+      return <FileTextOutlined />;
+    default:
+      return <FileOutlined />;
+  }
 };
 
-export default Sidebar;
+const getStatusInfo = (status: DocumentStatus) => {
+  switch (status) {
+    case "ready":
+      return {
+        icon: <CheckCircleOutlined />,
+        color: "#22c55e",
+        label: "Ready",
+        selectable: true,
+      };
+    case "processing":
+      return {
+        icon: <LoadingOutlined spin />,
+        color: "#3b82f6",
+        label: "Processing",
+        selectable: false,
+      };
+    case "failed":
+      return {
+        icon: <ExclamationCircleOutlined />,
+        color: "#ef4444",
+        label: "Failed",
+        selectable: false,
+      };
+    default:
+      return {
+        icon: <ClockCircleOutlined />,
+        color: "#f59e0b",
+        label: "Pending",
+        selectable: false,
+      };
+  }
+};
+
+export type Tab = "sources" | "history";
+
+export const Sidebar: React.FC<SourcesPanelProps> = ({
+  documentIds,
+  onRemoveDocument,
+  onDocumentsChanged,
+  onDocumentClick,
+  activePreviewId,
+  disabled = false,
+  currentChatId,
+  isMobile = false,
+  onMobileClose,
+  initialTab,
+}) => {
+  const navigate = useNavigate();
+  const { setActiveChatSession } = useChatSession();
+  const [activeTab, setActiveTab] = useState<Tab>(initialTab ?? "sources");
+
+  useEffect(() => {
+    if (initialTab) setActiveTab(initialTab);
+  }, [initialTab]);
+  const [allDocuments, setAllDocuments] = useState<Document[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [popoverOpen, setPopoverOpen] = useState(false);
+
+  const loadDocuments = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await api.get("/v1/documents");
+      setAllDocuments(res.data);
+    } catch {
+      // silent
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const handleStatusUpdate = useCallback(
+    (update: { documentId: string; status: string; progress: number }) => {
+      setAllDocuments((prev) =>
+        prev.map((doc) =>
+          doc.id === update.documentId
+            ? {
+                ...doc,
+                status: update.status as DocumentStatus,
+                progress: update.progress,
+              }
+            : doc,
+        ),
+      );
+    },
+    [],
+  );
+
+  useDocumentStatusStream(handleStatusUpdate);
+
+  useEffect(() => {
+    if (popoverOpen) loadDocuments();
+  }, [popoverOpen, loadDocuments]);
+
+  useEffect(() => {
+    if (documentIds.length > 0 && allDocuments.length === 0) loadDocuments();
+  }, [documentIds.length]);
+
+  const selectedDocs = useMemo(
+    () =>
+      documentIds
+        .map((id) => allDocuments.find((d) => d.id === id))
+        .filter(Boolean) as Document[],
+    [documentIds, allDocuments],
+  );
+
+  const handleToggle = (doc: Document) => {
+    const info = getStatusInfo(doc.status);
+    if (!info.selectable) {
+      antdMessage.warning(`Cannot select: ${info.label}`);
+      return;
+    }
+    const newIds = documentIds.includes(doc.id)
+      ? documentIds.filter((id) => id !== doc.id)
+      : [...documentIds, doc.id];
+    onDocumentsChanged(newIds);
+  };
+
+  const documentSelectorContent = (
+    <div className="w-[260px] max-h-[380px] flex flex-col">
+      <div className="flex justify-between items-center pb-3 mb-3 border-b border-[var(--color-border)]">
+        <span className="font-semibold text-[var(--color-text)] text-sm">
+          Attach Documents
+        </span>
+        {documentIds.length > 0 && (
+          <button
+            onClick={() => {
+              onDocumentsChanged([]);
+              setPopoverOpen(false);
+            }}
+            className="bg-transparent border-0 cursor-pointer text-[var(--color-primary)] text-[0.8rem]"
+          >
+            Clear all
+          </button>
+        )}
+      </div>
+
+      {loading && allDocuments.length === 0 ? (
+        <div className="flex flex-col gap-0.5 py-1">
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton.DocumentSelector key={i} />
+          ))}
+        </div>
+      ) : allDocuments.length === 0 ? (
+        <Empty
+          description={
+            <span className="text-[var(--color-text)] opacity-60">
+              No documents yet
+            </span>
+          }
+          style={{ margin: "24px 0" }}
+        />
+      ) : (
+        <div className="overflow-y-auto max-h-[280px] flex flex-col gap-1">
+          {allDocuments.map((doc) => {
+            const isSelected = documentIds.includes(doc.id);
+            const info = getStatusInfo(doc.status);
+            const isDisabled = !info.selectable;
+            return (
+              <div
+                key={doc.id}
+                onClick={() => !isDisabled && handleToggle(doc)}
+                className="flex flex-col px-[10px] py-2 rounded-lg transition-all duration-150"
+                style={{
+                  cursor: isDisabled ? "not-allowed" : "pointer",
+                  opacity: isDisabled ? 0.6 : 1,
+                  background: isSelected
+                    ? "rgba(var(--color-primary-rgb), 0.1)"
+                    : "transparent",
+                  border: isSelected
+                    ? "1px solid var(--color-primary)"
+                    : "1px solid transparent",
+                }}
+              >
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    checked={isSelected}
+                    disabled={isDisabled}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={() => handleToggle(doc)}
+                  />
+                  <span className="text-[var(--color-primary)] text-[15px]">
+                    {getFileIcon(doc.ext)}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[0.83rem] font-medium text-[var(--color-text)] whitespace-nowrap overflow-hidden text-ellipsis">
+                      {doc.name}
+                    </div>
+                    <div className="text-[0.7rem] text-[var(--color-text-secondary)] uppercase">
+                      {doc.ext}
+                    </div>
+                  </div>
+                  <Tooltip title={info.label}>
+                    <span className="text-[13px]" style={{ color: info.color }}>
+                      {info.icon}
+                    </span>
+                  </Tooltip>
+                </div>
+                {doc.status === "processing" && (
+                  <div className="mt-1.5 pl-7">
+                    <Progress
+                      percent={doc.progress}
+                      size="small"
+                      strokeColor={{ "0%": "#3b82f6", "100%": "#22c55e" }}
+                      showInfo={false}
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+
+  const mobileStyle: React.CSSProperties = isMobile
+    ? {
+        position: "fixed",
+        top: 52,
+        left: 0,
+        height: "calc(100% - 52px)",
+        zIndex: 50,
+        width: 280,
+      }
+    : {};
+
+  return (
+    <div
+      className="shrink-0 border-r border-[var(--color-border)] flex flex-col h-full bg-[var(--color-surface)]"
+      style={{ width: isMobile ? 280 : 260, ...mobileStyle }}
+    >
+      {/* Mobile header: close + new chat */}
+      {isMobile && (
+        <div className="flex items-center gap-2 px-3 py-2.5 border-b border-[var(--color-border)] shrink-0">
+          <button
+            onClick={() => {
+              setActiveChatSession(null);
+              navigate("/chat");
+              onMobileClose?.();
+            }}
+            className="flex items-center gap-1.5 flex-1 px-3 py-2 rounded-lg border-0 bg-[var(--color-primary)] cursor-pointer text-white text-[0.83rem] font-semibold justify-center"
+          >
+            <PlusOutlined style={{ fontSize: "13px" }} />
+            New chat
+          </button>
+          <button
+            onClick={onMobileClose}
+            className="flex items-center justify-center w-9 h-9 rounded-lg border border-[var(--color-border)] bg-transparent cursor-pointer text-[var(--color-text-secondary)] shrink-0 hover:text-[var(--color-text)] transition-colors"
+          >
+            <CloseOutlined style={{ fontSize: "13px" }} />
+          </button>
+        </div>
+      )}
+
+      {/* Desktop "New chat" button */}
+      {!isMobile && (
+        <div className="p-2">
+          <button
+            onClick={() => {
+              setActiveChatSession(null);
+              navigate("/chat");
+            }}
+            className="flex items-center justify-center gap-1.5 w-full px-2.5 py-2 rounded-lg border border-[var(--color-border)] bg-transparent cursor-pointer text-[var(--color-text)] text-[0.83rem] font-medium transition-all duration-150 hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
+          >
+            <PlusOutlined style={{ fontSize: "13px" }} />
+            New chat
+          </button>
+        </div>
+      )}
+
+      {/* Tab bar */}
+      <div className="flex items-center px-[10px] py-2 border-b border-[var(--color-border)] gap-0.5">
+        {(["sources", "history"] as Tab[]).map((tab) => (
+          <button
+            key={tab}
+            onClick={() => setActiveTab(tab)}
+            className={`flex-1 py-[5px] px-2 rounded-[7px] border-0 cursor-pointer text-[0.82rem] transition-all duration-150 flex items-center justify-center gap-[5px] ${
+              activeTab === tab
+                ? "bg-[var(--color-surface-elevated)] text-[var(--color-text)] font-semibold"
+                : "bg-transparent text-[var(--color-text-secondary)] font-medium"
+            }`}
+          >
+            {tab === "sources" ? (
+              <>
+                <FileOutlined style={{ fontSize: "12px" }} />
+                Sources
+                {documentIds.length > 0 && (
+                  <Badge
+                    count={documentIds.length}
+                    size="small"
+                    style={{
+                      background: "var(--color-primary)",
+                      fontSize: "9px",
+                      height: "16px",
+                      minWidth: "16px",
+                      lineHeight: "16px",
+                    }}
+                  />
+                )}
+              </>
+            ) : (
+              <>
+                <MessageOutlined style={{ fontSize: "12px" }} />
+                History
+              </>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab content */}
+      <div className="flex-1 overflow-y-auto">
+        <AnimatePresence mode="wait">
+          {activeTab === "sources" ? (
+            <motion.div
+              key="sources"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
+              className="p-2 h-full"
+            >
+              {selectedDocs.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-[140px] gap-2">
+                  <FileOutlined
+                    style={{
+                      fontSize: "28px",
+                      color: "var(--color-text-secondary)",
+                      opacity: 0.4,
+                    }}
+                  />
+                  <span className="text-[0.8rem] text-[var(--color-text-secondary)] opacity-60 text-center">
+                    No sources attached
+                  </span>
+                  <Popover
+                    content={documentSelectorContent}
+                    trigger="click"
+                    open={popoverOpen}
+                    onOpenChange={setPopoverOpen}
+                    placement={isMobile ? "bottom" : "right"}
+                    overlayInnerStyle={{
+                      background: "var(--color-surface)",
+                      border: "1px solid var(--color-border)",
+                      borderRadius: "12px",
+                      padding: "16px",
+                      boxShadow: "0 16px 40px rgba(0,0,0,0.2)",
+                    }}
+                  >
+                    <button
+                      disabled={disabled}
+                      className={`flex items-center gap-[5px] px-3 py-[5px] rounded-lg border border-dashed border-[var(--color-border)] bg-transparent ${disabled ? "cursor-not-allowed" : "cursor-pointer"} text-[var(--color-text-secondary)] text-[0.8rem] mt-1`}
+                    >
+                      <PlusOutlined style={{ fontSize: "11px" }} />
+                      Add source
+                    </button>
+                  </Popover>
+                </div>
+              ) : (
+                <>
+                  {selectedDocs.map((doc) => {
+                    const isActive = activePreviewId === doc.id;
+                    const info = getStatusInfo(doc.status);
+                    return (
+                      <motion.div
+                        key={doc.id}
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.95 }}
+                        layout
+                        onClick={() => onDocumentClick?.(doc)}
+                        className="flex items-start gap-[10px] px-[10px] py-[10px] rounded-[10px] cursor-pointer mb-1 transition-all duration-150"
+                        style={{
+                          background: isActive
+                            ? "rgba(var(--color-primary-rgb), 0.1)"
+                            : "transparent",
+                          border: isActive
+                            ? "1px solid var(--color-primary)"
+                            : "1px solid transparent",
+                        }}
+                        onMouseEnter={(e) => {
+                          if (!isActive)
+                            e.currentTarget.style.background =
+                              "var(--color-surface-elevated)";
+                        }}
+                        onMouseLeave={(e) => {
+                          if (!isActive)
+                            e.currentTarget.style.background = "transparent";
+                        }}
+                      >
+                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-accent)] flex items-center justify-center shrink-0 text-white text-[14px]">
+                          {getFileIcon(doc.ext)}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-[0.8rem] font-semibold text-[var(--color-text)] whitespace-nowrap overflow-hidden text-ellipsis mb-0.5">
+                            {doc.name}
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <span className="text-[0.7rem] uppercase text-[var(--color-text-secondary)]">
+                              {doc.ext}
+                            </span>
+                            <span
+                              style={{ color: info.color, fontSize: "11px" }}
+                            >
+                              {info.icon}
+                            </span>
+                          </div>
+                        </div>
+                        {!disabled && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onRemoveDocument(doc.id);
+                            }}
+                            className="bg-transparent border-0 cursor-pointer text-[var(--color-text-secondary)] opacity-40 flex items-center p-0.5 rounded transition-all duration-150 shrink-0 hover:opacity-100 hover:text-red-500"
+                          >
+                            <CloseOutlined style={{ fontSize: "10px" }} />
+                          </button>
+                        )}
+                      </motion.div>
+                    );
+                  })}
+
+                  <Popover
+                    content={documentSelectorContent}
+                    trigger="click"
+                    open={popoverOpen}
+                    onOpenChange={setPopoverOpen}
+                    placement={isMobile ? "bottom" : "right"}
+                    overlayInnerStyle={{
+                      background: "var(--color-surface)",
+                      border: "1px solid var(--color-border)",
+                      borderRadius: "12px",
+                      padding: "16px",
+                      boxShadow: "0 16px 40px rgba(0,0,0,0.2)",
+                    }}
+                  >
+                    <button
+                      disabled={disabled}
+                      className={`flex items-center gap-[5px] px-[10px] py-[5px] rounded-lg border border-dashed border-[var(--color-border)] bg-transparent ${disabled ? "cursor-not-allowed" : "cursor-pointer"} text-[var(--color-text-secondary)] text-[0.78rem] mt-1 w-full`}
+                    >
+                      <PlusOutlined style={{ fontSize: "11px" }} />
+                      Add source
+                    </button>
+                  </Popover>
+                </>
+              )}
+            </motion.div>
+          ) : (
+            <motion.div
+              key="history"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
+            >
+              <ChatHistory
+                collapsed={false}
+                onSelectChat={() => onMobileClose?.()}
+                currentChatId={currentChatId}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+};

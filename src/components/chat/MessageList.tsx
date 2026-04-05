@@ -14,7 +14,6 @@ import {
     FilePdfOutlined,
     FileWordOutlined,
     FileTextOutlined,
-    RobotOutlined,
 } from "@ant-design/icons";
 import {TypingIndicator} from "../shared/TypingIndicator.tsx";
 
@@ -24,6 +23,7 @@ interface MessageListProps {
     isLoadingResponse?: boolean;
     pipelineStep?: string;
     onEditMessage?: (messageId: string, content: string) => void;
+    onCitationClick?: (documentId: string, documentName: string) => void;
 }
 
 const getFileIcon = (name: string) => {
@@ -60,47 +60,19 @@ const MessageActions: React.FC<{
 
     return (
         <div
+            className="flex gap-0.5 absolute -bottom-[15px] right-1 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg p-0.5 shadow-[0_2px_8px_rgba(0,0,0,0.1)] z-10"
             style={{
-                display: "flex",
-                gap: "2px",
                 opacity: visible ? 1 : 0,
                 transition: "opacity 0.15s ease",
                 pointerEvents: visible ? "auto" : "none",
-                position: "absolute",
-                bottom: "-15px",
-                right: "4px",
-                background: "var(--color-surface)",
-                border: "1px solid var(--color-border)",
-                borderRadius: "8px",
-                padding: "2px",
-                boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
-                zIndex: 10,
             }}
         >
             <Tooltip title={copied ? "Copied!" : "Copy"}>
                 <button
                     onClick={handleCopy}
-                    style={{
-                        background: "none",
-                        border: "none",
-                        cursor: "pointer",
-                        padding: "4px 8px",
-                        borderRadius: "6px",
-                        color: copied ? "#22c55e" : "var(--color-text)",
-                        opacity: copied ? 1 : 0.6,
-                        fontSize: "13px",
-                        display: "flex",
-                        alignItems: "center",
-                        transition: "all 0.15s ease",
-                    }}
-                    onMouseEnter={(e) => {
-                        e.currentTarget.style.opacity = "1";
-                        e.currentTarget.style.background = "var(--color-surface-elevated)";
-                    }}
-                    onMouseLeave={(e) => {
-                        e.currentTarget.style.opacity = copied ? "1" : "0.6";
-                        e.currentTarget.style.background = "none";
-                    }}
+                    className={`bg-transparent border-0 cursor-pointer px-2 py-1 rounded-md text-[13px] flex items-center transition-all duration-150 hover:opacity-100 hover:bg-[var(--color-surface-elevated)] ${
+                        copied ? "text-green-500 opacity-100" : "text-[var(--color-text)] opacity-60"
+                    }`}
                 >
                     {copied ? <CheckOutlined/> : <CopyOutlined/>}
                 </button>
@@ -112,27 +84,7 @@ const MessageActions: React.FC<{
                             e.stopPropagation();
                             onEdit();
                         }}
-                        style={{
-                            background: "none",
-                            border: "none",
-                            cursor: "pointer",
-                            padding: "4px 8px",
-                            borderRadius: "6px",
-                            color: "var(--color-text)",
-                            opacity: 0.6,
-                            fontSize: "13px",
-                            display: "flex",
-                            alignItems: "center",
-                            transition: "all 0.15s ease",
-                        }}
-                        onMouseEnter={(e) => {
-                            e.currentTarget.style.opacity = "1";
-                            e.currentTarget.style.background = "var(--color-surface-elevated)";
-                        }}
-                        onMouseLeave={(e) => {
-                            e.currentTarget.style.opacity = "0.6";
-                            e.currentTarget.style.background = "none";
-                        }}
+                        className="bg-transparent border-0 cursor-pointer px-2 py-1 rounded-md text-[var(--color-text)] opacity-60 text-[13px] flex items-center transition-all duration-150 hover:opacity-100 hover:bg-[var(--color-surface-elevated)]"
                     >
                         <EditOutlined/>
                     </button>
@@ -146,39 +98,16 @@ const AttachedDocuments: React.FC<{ documentNames: string[] }> = ({documentNames
     if (!documentNames || documentNames.length === 0) return null;
 
     return (
-        <div
-            style={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: "4px",
-                marginBottom: "6px",
-            }}
-        >
+        <div className="flex flex-wrap gap-1 mb-1.5">
             {documentNames.map((name, idx) => (
                 <div
                     key={idx}
-                    style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "4px",
-                        padding: "2px 8px",
-                        borderRadius: "6px",
-                        background: "rgba(255,255,255,0.15)",
-                        fontSize: "0.7rem",
-                        color: "rgba(255,255,255,0.85)",
-                        maxWidth: "150px",
-                    }}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/15 text-[0.7rem] text-white/85 max-w-[150px]"
                 >
-                    <span style={{fontSize: "10px", flexShrink: 0}}>
+                    <span className="text-[10px] shrink-0">
                         {getFileIcon(name)}
                     </span>
-                    <span
-                        style={{
-                            whiteSpace: "nowrap",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                        }}
-                    >
+                    <span className="whitespace-nowrap overflow-hidden text-ellipsis">
                         {name}
                     </span>
                 </div>
@@ -193,6 +122,7 @@ export const MessageList: React.FC<MessageListProps> = React.memo(({
     isLoadingResponse,
     pipelineStep,
     onEditMessage,
+    onCitationClick,
 }) => {
     const [hoveredId, setHoveredId] = useState<string | null>(null);
 
@@ -204,19 +134,14 @@ export const MessageList: React.FC<MessageListProps> = React.memo(({
             return (
                 <div
                     key={msg.id}
-                    className={`flex ${isUser ? "justify-end" : "justify-start"}`}
-                    style={{position: "relative", paddingBottom: "8px"}}
+                    className={`flex ${isUser ? "justify-end" : "justify-start"} relative pb-2`}
                     onMouseEnter={() => setHoveredId(msg.id)}
                     onMouseLeave={() => setHoveredId(null)}
                 >
                     {isUser ? (
-                        <div style={{position: "relative", maxWidth: "75%"}}>
+                        <div className="relative max-w-[75%]">
                             <div
-                                className="px-4 py-2 rounded-xl rounded-br-none"
-                                style={{
-                                    background: "var(--color-primary)",
-                                    color: "#ffffff",
-                                }}
+                                className="px-4 py-2 rounded-xl rounded-br-none bg-[var(--color-primary)] text-white"
                             >
                                 <AttachedDocuments documentNames={msg.documentNames || []}/>
                                 <p className="text-sm sm:text-base leading-relaxed break-words">
@@ -231,15 +156,8 @@ export const MessageList: React.FC<MessageListProps> = React.memo(({
                             />
                         </div>
                     ) : (
-                        <div style={{display: "flex", gap: "10px", maxWidth: "100%", position: "relative"}}>
-                            <div
-                                className="py-3 markdown-content"
-                                style={{
-                                    position: "relative",
-                                    flex: 1,
-                                    minWidth: 0,
-                                }}
-                            >
+                        <div className="flex gap-[10px] max-w-full relative">
+                            <div className="py-3 markdown-content relative flex-1 min-w-0">
                                 <div>
                                     <ReactMarkdown
                                         rehypePlugins={[rehypeRaw]}
@@ -287,7 +205,7 @@ export const MessageList: React.FC<MessageListProps> = React.memo(({
                                     </ReactMarkdown>
                                 </div>
                                 {msg.sources && msg.sources.length > 0 && !isLastAssistant && (
-                                    <CitationList sources={msg.sources}/>
+                                    <CitationList sources={msg.sources} onCitationClick={onCitationClick} />
                                 )}
                                 <MessageActions
                                     message={msg}

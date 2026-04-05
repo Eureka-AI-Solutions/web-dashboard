@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@ant-design/icons": "5.x",
     "@tailwindcss/vite": "^4.1.17",
     "antd": "^6.0.0",
     "axios": "^1.13.2",

@@ -1,236 +1,258 @@
-import {Button, Checkbox, Divider, Form, Input, message} from "antd";
-import {motion} from "framer-motion";
-import {FaGoogle} from "react-icons/fa";
-import {useEffect, useState} from "react";
-import {api} from "../../api/api.ts";
-import {useAuth} from "../../store/auth.ts";
-import {httpStatuses} from "../../utils/httpStatuses.ts";
+import { Button, Checkbox, Divider, Form, Input, message } from "antd";
+import { MailOutlined, LockOutlined } from "@ant-design/icons";
+import { motion } from "framer-motion";
+import { FaGoogle } from "react-icons/fa";
+import { useEffect, useState } from "react";
+import { api } from "../../api/api";
+import { useAuth } from "../../store/auth";
+import { httpStatuses } from "../../utils/httpStatuses";
 import axios from "axios";
-import {useNavigate} from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import AuthLayout from "./AuthLayout";
 
 interface GoogleInitializeConfig {
-    client_id: string;
-    callback: (response: GoogleCredentialResponse) => void;
-    use_fedcm_for_prompt?: boolean;
+  client_id: string;
+  callback: (response: GoogleCredentialResponse) => void;
 }
-
 interface GoogleCredentialResponse {
-    credential: string;
+  credential: string;
 }
-
-interface GoogleNotification {
-    isNotDisplayed: () => boolean;
-    isSkippedMoment: () => boolean;
-}
-
 interface GoogleWindow extends Window {
-    google?: {
-        accounts: {
-            id: {
-                initialize: (config: GoogleInitializeConfig) => void;
-                prompt: (callback?: (notification: GoogleNotification) => void) => void;
-                renderButton: (element: HTMLElement | null, config: {
-                    theme: string;
-                    size: string;
-                    type: string
-                }) => void;
-            };
-        };
+  google?: {
+    accounts: {
+      id: {
+        initialize: (config: GoogleInitializeConfig) => void;
+        renderButton: (
+          el: HTMLElement | null,
+          config: { theme: string; size: string; type: string },
+        ) => void;
+      };
     };
+  };
 }
-
 interface LoginFormValues {
-    email: string;
-    password: string;
+  email: string;
+  password: string;
+  remember: boolean;
 }
 
 const Login = () => {
-    const navigate = useNavigate();
-    const auth = useAuth();
-    const [isLoginLoading, setIsLoginLoading] = useState(false);
-    const [isGoogleLoading, setIsGoogleLoading] = useState(false);
-    const [errorShake, setErrorShake] = useState(false);
+  const navigate = useNavigate();
+  const auth = useAuth();
+  const [isLoginLoading, setIsLoginLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [errorShake, setErrorShake] = useState(false);
 
-    useEffect(() => {
-        const script = document.createElement("script");
-        script.async = true;
-        script.defer = true;
-        script.src = "https://accounts.google.com/gsi/client";
-        document.head.appendChild(script);
-
-        script.onload = () => {
-            const googleWindow = window as GoogleWindow;
-            googleWindow.google?.accounts.id.initialize({
-                client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
-                callback: handleGoogleResponse,
-            });
-        };
-
-        return () => {
-            if (script.parentElement) {
-                script.parentElement.removeChild(script);
-            }
-        };
-    }, []);
-
-    const handleGoogleResponse = async (response: GoogleCredentialResponse) => {
-        setIsGoogleLoading(true);
-        try {
-            const idToken = response.credential;
-            const res = await api.post("/v1/google-login", {idToken});
-
-            if (res.status === 200) {
-                auth.setUserAndToken(res.data.token, res.data.user);
-                navigate("/chat");
-            }
-        } catch (error) {
-            if (axios.isAxiosError(error)) {
-                message.error(error.response?.data?.error || "Google login failed");
-            } else {
-                message.error("An unexpected error occurred");
-            }
-            setErrorShake(true);
-        } finally {
-            setIsGoogleLoading(false);
-        }
+  useEffect(() => {
+    const script = document.createElement("script");
+    script.async = true;
+    script.defer = true;
+    script.src = "https://accounts.google.com/gsi/client";
+    document.head.appendChild(script);
+    script.onload = () => {
+      (window as GoogleWindow).google?.accounts.id.initialize({
+        client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID,
+        callback: handleGoogleResponse,
+      });
     };
-
-    const loginWithGoogle = () => {
-        const googleWindow = window as GoogleWindow;
-        const hiddenButton = document.createElement("div");
-        hiddenButton.style.display = "none";
-        googleWindow.google?.accounts.id.renderButton(hiddenButton, {
-            theme: "outline",
-            size: "large",
-            type: "standard",
-        });
-
-        const button = hiddenButton.querySelector("div[role='button']") as HTMLElement;
-        button?.click();
+    return () => {
+      if (script.parentElement) script.parentElement.removeChild(script);
     };
+  }, []);
 
-    const onFinish = async (payload: LoginFormValues) => {
-        setIsLoginLoading(true);
-        try {
-            const response = await api.post("/v1/login", payload);
-            if (response.status === 200) {
-                auth.setUserAndToken(response.data.token, response.data.user);
-                navigate("/chat");
-            }
-        } catch (error) {
-            if (axios.isAxiosError(error)) {
-                if (error.response?.status === httpStatuses.UNAUTHORIZED) {
-                    message.error("Invalid email or password");
-                } else {
-                    message.error("Something went wrong");
+  const handleGoogleResponse = async (response: GoogleCredentialResponse) => {
+    setIsGoogleLoading(true);
+    try {
+      const res = await api.post("/v1/google-login", {
+        idToken: response.credential,
+      });
+      if (res.status === 200) {
+        auth.setUserAndToken(res.data.token, res.data.user);
+        navigate("/chat");
+      }
+    } catch (error) {
+      message.error(
+        axios.isAxiosError(error)
+          ? error.response?.data?.error || "Google login failed"
+          : "Unexpected error",
+      );
+      setErrorShake(true);
+    } finally {
+      setIsGoogleLoading(false);
+    }
+  };
+
+  const loginWithGoogle = () => {
+    const hiddenButton = document.createElement("div");
+    hiddenButton.style.display = "none";
+    (window as GoogleWindow).google?.accounts.id.renderButton(hiddenButton, {
+      theme: "outline",
+      size: "large",
+      type: "standard",
+    });
+    (hiddenButton.querySelector("div[role='button']") as HTMLElement)?.click();
+  };
+
+  const onFinish = async (payload: LoginFormValues) => {
+    setIsLoginLoading(true);
+    try {
+      const response = await api.post("/v1/login", payload);
+      if (response.status === 200) {
+        auth.setUserAndToken(response.data.token, response.data.user);
+        navigate("/chat");
+      }
+    } catch (error) {
+      if (axios.isAxiosError(error)) {
+        message.error(
+          error.response?.status === httpStatuses.UNAUTHORIZED
+            ? "Invalid email or password"
+            : "Something went wrong",
+        );
+      } else {
+        message.error("Unexpected error");
+      }
+      setErrorShake(true);
+    } finally {
+      setIsLoginLoading(false);
+    }
+  };
+
+  const onFinishFailed = () => {
+    setErrorShake(false);
+    requestAnimationFrame(() => setErrorShake(true));
+  };
+
+  return (
+    <AuthLayout
+      heading={
+        <>
+          Your documents.
+          <br />
+          Instantly searchable.
+        </>
+      }
+      subtext="Upload any document and ask questions in plain English. Get cited answers drawn directly from your files."
+      bullets={[
+        "Instant semantic search across all files",
+        "Every answer traceable to a source",
+        "PDF, DOCX, and TXT supported",
+      ]}
+    >
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35 }}
+      >
+        <h1 className="text-[1.6rem] font-bold text-[var(--color-text)] mb-1">
+          Welcome back
+        </h1>
+        <p className="text-sm text-[var(--color-text-secondary)] mb-7">
+          Sign in to your Eureka account
+        </p>
+
+        <motion.div
+          animate={errorShake ? { x: [-8, 8, -8, 8, 0] } : { x: 0 }}
+          transition={{ duration: 0.4 }}
+        >
+          <Form
+            layout="vertical"
+            initialValues={{ remember: true }}
+            onFinish={onFinish}
+            onFinishFailed={onFinishFailed}
+            autoComplete="off"
+          >
+            <Form.Item
+              label="Email address"
+              name="email"
+              rules={[
+                { required: true, message: "Please enter your email" },
+                { type: "email", message: "Invalid email" },
+              ]}
+            >
+              <Input
+                prefix={
+                  <MailOutlined
+                    style={{ color: "var(--color-text-secondary)" }}
+                  />
                 }
-            } else {
-                message.error("Unexpected error");
-            }
-            setErrorShake(true);
-        } finally {
-            setIsLoginLoading(false);
-        }
-    };
+                placeholder="you@example.com"
+                size="large"
+              />
+            </Form.Item>
 
-    const onFinishFailed = () => {
-        setErrorShake(false);
-        requestAnimationFrame(() => setErrorShake(true));
-    };
-
-    return (
-        <div className="flex flex-col justify-center items-center min-h-screen px-4">
-            <motion.h1
-                initial={{opacity: 0, y: 8}}
-                animate={{opacity: 1, y: 0}}
-                transition={{duration: 0.3, delay: 0.1}}
-                className="text-4xl font-semibold tracking-tight bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-accent)] bg-clip-text text-transparent"
+            <Form.Item
+              label="Password"
+              name="password"
+              rules={[
+                { required: true, message: "Please enter your password" },
+                { min: 8, message: "At least 8 characters" },
+              ]}
+              style={{ marginBottom: "8px" }}
             >
-                Login to Eureka
-            </motion.h1>
+              <Input.Password
+                prefix={
+                  <LockOutlined
+                    style={{ color: "var(--color-text-secondary)" }}
+                  />
+                }
+                placeholder="••••••••"
+                size="large"
+              />
+            </Form.Item>
 
-            <motion.div
-                initial={{opacity: 0, y: 20, scale: 0.94}}
-                animate={{
-                    opacity: 1,
-                    y: 0,
-                    scale: 1,
-                    x: errorShake ? [-8, 8, -8, 8, 0] : 0,
-                }}
-                transition={{
-                    x: {duration: 0.4},
-                    default: {type: "spring", stiffness: 120, damping: 20},
-                }}
-                className="mt-10 w-full max-w-md min-h-[400px] bg-[var(--color-surface)] rounded-2xl p-10 shadow-xl"
-            >
-                <Form
-                    layout="vertical"
-                    initialValues={{remember: true}}
-                    onFinish={onFinish}
-                    onFinishFailed={onFinishFailed}
-                    autoComplete="off"
-                >
-                    <Form.Item
-                        label="Email"
-                        name="email"
-                        rules={[{required: true, message: "Please input your email!", type: 'email'}]}
-                    >
-                        <Input className="rounded-lg"/>
-                    </Form.Item>
+            <div className="flex justify-between items-center mb-5">
+              <Form.Item name="remember" valuePropName="checked" noStyle>
+                <Checkbox>Remember me</Checkbox>
+              </Form.Item>
+              <button
+                type="button"
+                onClick={() => navigate("/forgot")}
+                className="bg-transparent border-0 cursor-pointer text-[var(--color-primary)] text-[0.85rem] p-0"
+              >
+                Forgot password?
+              </button>
+            </div>
 
-                    <Form.Item
-                        label="Password"
-                        name="password"
-                        rules={[{required: true, message: "Please input your password!"}, {
-                            min: 8,
-                            message: "Password must be at least 8 characters"
-                        }]}
-                    >
-                        <Input.Password className="rounded-lg"/>
-                    </Form.Item>
+            <Form.Item style={{ marginBottom: 0 }}>
+              <Button
+                type="primary"
+                htmlType="submit"
+                block
+                size="large"
+                loading={isLoginLoading}
+                style={{ borderRadius: "10px", fontWeight: 600 }}
+              >
+                Sign in →
+              </Button>
+            </Form.Item>
+          </Form>
+        </motion.div>
 
-                    <div className="flex justify-between items-center mb-6">
-                        <Form.Item name="remember" valuePropName="checked" noStyle>
-                            <Checkbox className="text-[var(--color-text)]">Remember me</Checkbox>
-                        </Form.Item>
+        <Divider style={{ margin: "20px 0" }} />
 
-                        <a onClick={() => navigate("/forgot")} className="!text-[var(--color-primary)] hover:underline">
-                            Forgot password?
-                        </a>
-                    </div>
+        <Button
+          block
+          size="large"
+          icon={<FaGoogle />}
+          loading={isGoogleLoading}
+          onClick={loginWithGoogle}
+          className="rounded-sm mb-5 hover:text-[var(--color-text)]!"
+        >
+          Continue with Google
+        </Button>
 
-                    <Form.Item>
-                        <Button
-                            type="primary"
-                            htmlType="submit"
-                            className="w-full py-3 rounded-xl font-medium text-lg"
-                            loading={isLoginLoading}
-                        >
-                            Login
-                        </Button>
-                    </Form.Item>
-                </Form>
-
-                <Divider className="divider"/>
-
-                <Button
-                    onClick={loginWithGoogle}
-                    className="w-full !text-[var(--color-text)] !bg-[var(--color-surface)] !border !border-[var(--color-text)] hover:!text-[var(--color-text)] hover:!bg-[var(--color-surface)]"
-                    icon={<FaGoogle/>}
-                    loading={isGoogleLoading}
-                >
-                    Log in with Google
-                </Button>
-
-                <p className="mt-6 text-center text-sm">
-                    Don't have an account?{" "}
-                    <a onClick={() => navigate("/signup")} className="hover:underline !text-[var(--color-primary)] ml-2">
-                        Sign up
-                    </a>
-                </p>
-            </motion.div>
-        </div>
-    );
+        <p className="text-center text-sm text-[var(--color-text-secondary)] m-0">
+          Don't have an account?{" "}
+          <button
+            onClick={() => navigate("/signup")}
+            className="bg-transparent border-0 cursor-pointer text-[var(--color-primary)] font-semibold text-sm p-0"
+          >
+            Sign up free
+          </button>
+        </p>
+      </motion.div>
+    </AuthLayout>
+  );
 };
 
 export default Login;

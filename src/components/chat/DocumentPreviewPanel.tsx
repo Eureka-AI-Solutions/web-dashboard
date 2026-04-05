@@ -13,11 +13,12 @@ import {
 import {AnimatePresence, motion} from "framer-motion";
 import {api} from "../../api/api.ts";
 import type {Document} from "../../types/document.ts";
-import {LoadingFallback} from "../shared/LoadingFallback.tsx";
+import Skeleton from "../shared/Skeleton.tsx";
 
 interface DocumentPreviewPanelProps {
     document: Document | null;
     onClose: () => void;
+    isMobile?: boolean;
 }
 
 const getFileIcon = (ext: string) => {
@@ -34,7 +35,7 @@ const getFileIcon = (ext: string) => {
     }
 };
 
-export const DocumentPreviewPanel: React.FC<DocumentPreviewPanelProps> = ({document, onClose}) => {
+export const DocumentPreviewPanel: React.FC<DocumentPreviewPanelProps> = ({document, onClose, isMobile = false}) => {
     const [previewUrl, setPreviewUrl] = useState<string>("");
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
@@ -75,12 +76,9 @@ export const DocumentPreviewPanel: React.FC<DocumentPreviewPanelProps> = ({docum
     };
 
     const renderPreview = () => {
-        if (loading) return <LoadingFallback/>;
+        if (loading) return <Skeleton.Preview />;
         if (error) return (
-            <div style={{
-                display: "flex", alignItems: "center", justifyContent: "center",
-                height: "100%", color: "var(--color-text)", opacity: 0.5, fontSize: "0.9rem",
-            }}>
+            <div className="flex items-center justify-center h-full text-[var(--color-text)] opacity-50 text-[0.9rem]">
                 {error}
             </div>
         );
@@ -89,27 +87,59 @@ export const DocumentPreviewPanel: React.FC<DocumentPreviewPanelProps> = ({docum
         const ext = document?.ext?.toLowerCase();
 
         if (ext?.includes("pdf")) {
-            return <iframe src={previewUrl} style={{width: "100%", height: "100%", border: "none"}} title="PDF Preview"/>;
+            return <iframe src={previewUrl} className="w-full h-full border-0" title="PDF Preview"/>;
         }
 
         if (ext === "docx" || ext?.includes("wordprocessingml")) {
             const officeUrl = `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(previewUrl)}`;
-            return <iframe src={officeUrl} style={{width: "100%", height: "100%", border: "none"}} title="DOCX Preview"/>;
+            return <iframe src={officeUrl} className="w-full h-full border-0" title="DOCX Preview"/>;
         }
 
         if (ext?.includes("txt") || ext?.includes("text")) {
-            return <iframe src={previewUrl} style={{width: "100%", height: "100%", border: "none"}} title="TXT Preview"/>;
+            return <iframe src={previewUrl} className="w-full h-full border-0" title="TXT Preview"/>;
         }
 
         return (
-            <div style={{
-                display: "flex", alignItems: "center", justifyContent: "center",
-                height: "100%", color: "var(--color-text)", opacity: 0.5,
-            }}>
+            <div className="flex items-center justify-center h-full text-[var(--color-text)] opacity-50">
                 Preview not supported for this file type
             </div>
         );
     };
+
+    if (isMobile) {
+        return (
+            <AnimatePresence>
+                {document && (
+                    <motion.div
+                        initial={{opacity: 0, y: "100%"}}
+                        animate={{opacity: 1, y: 0}}
+                        exit={{opacity: 0, y: "100%"}}
+                        transition={{duration: 0.25, ease: [0.4, 0, 0.2, 1]}}
+                        className="fixed inset-x-0 bottom-0 flex flex-col bg-[var(--color-surface)] z-[60]"
+                        style={{ top: 52 }}
+                    >
+                        {/* Header */}
+                        <div className="flex items-center gap-[10px] px-4 py-3 border-b border-[var(--color-border)] shrink-0">
+                            <span className="text-[var(--color-primary)] text-base shrink-0">{getFileIcon(document.ext)}</span>
+                            <div className="flex-1 min-w-0">
+                                <div className="font-semibold text-[var(--color-text)] text-[0.85rem] whitespace-nowrap overflow-hidden text-ellipsis">{document.name}</div>
+                                <div className="text-[0.7rem] text-[var(--color-text)] opacity-50 uppercase">{document.ext}</div>
+                            </div>
+                            <div className="flex gap-1 shrink-0">
+                                <Tooltip title="Download">
+                                    <Button type="text" size="small" icon={<DownloadOutlined/>} onClick={handleDownload} disabled={!previewUrl} style={{color: "var(--color-text)", opacity: 0.6}}/>
+                                </Tooltip>
+                                <Tooltip title="Close">
+                                    <Button type="text" size="small" icon={<CloseOutlined/>} onClick={onClose} style={{color: "var(--color-text)", opacity: 0.6}}/>
+                                </Tooltip>
+                            </div>
+                        </div>
+                        <div className="flex-1 overflow-hidden">{renderPreview()}</div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+        );
+    }
 
     return (
         <AnimatePresence>
@@ -119,50 +149,22 @@ export const DocumentPreviewPanel: React.FC<DocumentPreviewPanelProps> = ({docum
                     animate={{width: expanded ? 600 : 400, opacity: 1}}
                     exit={{width: 0, opacity: 0}}
                     transition={{duration: 0.25, ease: [0.4, 0, 0.2, 1]}}
-                    style={{
-                        height: "100%",
-                        flexShrink: 0,
-                        display: "flex",
-                        flexDirection: "column",
-                        borderLeft: "1px solid var(--color-border)",
-                        background: "var(--color-surface)",
-                        overflow: "hidden",
-                        zIndex: 60,
-                    }}
+                    className="h-full shrink-0 flex flex-col border-l border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden z-[60]"
                 >
                     {/* Header */}
-                    <div style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "10px",
-                        padding: "12px 16px",
-                        borderBottom: "1px solid var(--color-border)",
-                        flexShrink: 0,
-                    }}>
-                        <span style={{color: "var(--color-primary)", fontSize: "16px", flexShrink: 0}}>
+                    <div className="flex items-center gap-[10px] px-4 py-3 border-b border-[var(--color-border)] shrink-0">
+                        <span className="text-[var(--color-primary)] text-base shrink-0">
                             {getFileIcon(document.ext)}
                         </span>
-                        <div style={{flex: 1, minWidth: 0}}>
-                            <div style={{
-                                fontWeight: 600,
-                                color: "var(--color-text)",
-                                fontSize: "0.85rem",
-                                whiteSpace: "nowrap",
-                                overflow: "hidden",
-                                textOverflow: "ellipsis",
-                            }}>
+                        <div className="flex-1 min-w-0">
+                            <div className="font-semibold text-[var(--color-text)] text-[0.85rem] whitespace-nowrap overflow-hidden text-ellipsis">
                                 {document.name}
                             </div>
-                            <div style={{
-                                fontSize: "0.7rem",
-                                color: "var(--color-text)",
-                                opacity: 0.5,
-                                textTransform: "uppercase",
-                            }}>
+                            <div className="text-[0.7rem] text-[var(--color-text)] opacity-50 uppercase">
                                 {document.ext}
                             </div>
                         </div>
-                        <div style={{display: "flex", gap: "4px", flexShrink: 0}}>
+                        <div className="flex gap-1 shrink-0">
                             <Tooltip title={expanded ? "Collapse" : "Expand"}>
                                 <Button
                                     type="text"
@@ -194,8 +196,8 @@ export const DocumentPreviewPanel: React.FC<DocumentPreviewPanelProps> = ({docum
                         </div>
                     </div>
 
-                    {/* Preview content */}
-                    <div style={{flex: 1, overflow: "hidden"}}>
+                    {/* keyed so per-document state resets on switch */}
+                    <div className="flex-1 overflow-hidden">
                         {renderPreview()}
                     </div>
                 </motion.div>

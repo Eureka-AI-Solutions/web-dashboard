@@ -1,11 +1,13 @@
-import {motion, AnimatePresence} from "framer-motion";
-import {Button, Form, Input, message} from "antd";
-import {useState} from "react";
-import {api} from "../../../api/api.ts";
+import { motion, AnimatePresence } from "framer-motion";
+import { Button, Form, Input, message } from "antd";
+import { MailOutlined } from "@ant-design/icons";
+import { useState } from "react";
+import { api } from "../../../api/api";
 import axios from "axios";
-import {httpStatuses} from "../../../utils/httpStatuses.ts";
-import {CheckAnimation} from "../../shared/CheckAnimation.tsx";
-import {useNavigate} from "react-router-dom";
+import { httpStatuses } from "../../../utils/httpStatuses";
+import { CheckAnimation } from "../../shared/CheckAnimation";
+import { useNavigate } from "react-router-dom";
+import AuthLayout from "../AuthLayout";
 
 interface ForgotPasswordFormValues {
     email: string;
@@ -13,15 +15,14 @@ interface ForgotPasswordFormValues {
 
 const ForgotPassword = () => {
     const navigate = useNavigate();
-    const [isLoadingSubmitBtn, setIsLoadingSubmitBtn] = useState(false);
+    const [isLoading, setIsLoading] = useState(false);
     const [success, setSuccess] = useState(false);
     const [errorShake, setErrorShake] = useState(false);
 
     const onFinish = async (payload: ForgotPasswordFormValues) => {
-        setIsLoadingSubmitBtn(true);
+        setIsLoading(true);
         setSuccess(false);
         setErrorShake(false);
-
         try {
             const response = await api.post("/v1/forgot-password", payload);
             if (response.status === httpStatuses.OK) {
@@ -31,16 +32,12 @@ const ForgotPassword = () => {
         } catch (e) {
             setErrorShake(true);
             if (axios.isAxiosError(e)) {
-                if (e.response?.status === httpStatuses.NOT_FOUND) {
-                    message.error("User with this email does not exist");
-                } else {
-                    message.error("Something went wrong. Please try again");
-                }
+                message.error(e.response?.status === httpStatuses.NOT_FOUND ? "User with this email does not exist" : "Something went wrong. Please try again");
             } else {
                 message.error("Unexpected error occurred.");
             }
         } finally {
-            setIsLoadingSubmitBtn(false);
+            setIsLoading(false);
         }
     };
 
@@ -50,76 +47,64 @@ const ForgotPassword = () => {
     };
 
     return (
-        <div className="flex flex-col justify-center items-center min-h-screen px-4">
-            <motion.h1
-                initial={{opacity: 0, y: 8}}
-                animate={{opacity: 1, y: 0}}
-                transition={{duration: 0.3, delay: 0.1}}
-                className="text-4xl font-semibold tracking-tight bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-accent)] bg-clip-text text-transparent"
-            >
-                Forgot Password
-            </motion.h1>
-
-            <motion.div
-                animate={errorShake ? {x: [-8, 8, -8, 8, 0]} : {x: 0}}
-                transition={{duration: 0.4}}
-                className="mt-10 w-full max-w-md bg-[var(--color-surface)] rounded-2xl p-10 shadow-xl"
-            >
-                <Form layout="vertical" onFinish={onFinish} onFinishFailed={onFinishFailed}>
-                    <Form.Item
-                        label="Email"
-                        name="email"
-                        rules={[
-                            {required: true, message: "Please input your email!"},
-                            {type: "email", message: "Please enter a valid email!"}
-                        ]}
-                    >
-                        <Input disabled={success} className="rounded-lg"/>
-                    </Form.Item>
-
-                    <Form.Item>
-                        <Button
-                            type="primary"
-                            htmlType="submit"
-                            className="w-full py-3 rounded-xl font-medium text-lg flex justify-center items-center"
-                            loading={isLoadingSubmitBtn}
-                            disabled={isLoadingSubmitBtn || success}
-                        >
-                            <AnimatePresence mode="wait">
-                                {!success ? (
-                                    <motion.span
-                                        key="text"
-                                        initial={{opacity: 0, y: 2}}
-                                        animate={{opacity: 1, y: 0}}
-                                        exit={{opacity: 0, y: -2}}
-                                        transition={{duration: 0.2}}
-                                    >
-                                        Send Reset Link
-                                    </motion.span>
-                                ) : (
-                                    <motion.span
-                                        key="check"
-                                        initial={{opacity: 0, scale: 0.6}}
-                                        animate={{opacity: 1, scale: 1}}
-                                        exit={{opacity: 0, scale: 0.6}}
-                                        transition={{type: "spring", stiffness: 180, damping: 15}}
-                                    >
-                                        <CheckAnimation />
-                                    </motion.span>
-                                )}
-                            </AnimatePresence>
-                        </Button>
-                    </Form.Item>
-                </Form>
-
-                <p className="mt-6 text-center text-sm">
-                    Remember your password?{" "}
-                    <a onClick={() => navigate("/login")} className="hover:underline ml-2 !text-[var(--color-primary)]">
-                        Login
-                    </a>
+        <AuthLayout
+            heading="Account recovery made simple."
+            subtext="We'll send a secure reset link to your inbox. It only takes a few seconds."
+        >
+            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
+                <h1 className="text-[1.6rem] font-bold text-[var(--color-text)] mb-1.5">
+                    Forgot your password?
+                </h1>
+                <p className="text-sm text-[var(--color-text-secondary)] mb-7">
+                    Enter your email and we'll send you a reset link.
                 </p>
+
+                <motion.div animate={errorShake ? { x: [-8, 8, -8, 8, 0] } : { x: 0 }} transition={{ duration: 0.4 }}>
+                    <Form layout="vertical" onFinish={onFinish} onFinishFailed={onFinishFailed}>
+                        <Form.Item
+                            label="Email address"
+                            name="email"
+                            rules={[
+                                { required: true, message: "Please enter your email" },
+                                { type: "email", message: "Please enter a valid email" },
+                            ]}
+                        >
+                            <Input
+                                prefix={<MailOutlined style={{ color: "var(--color-text-secondary)" }} />}
+                                placeholder="you@example.com"
+                                disabled={success}
+                                size="large"
+                            />
+                        </Form.Item>
+
+                        <Form.Item style={{ marginBottom: "12px" }}>
+                            <Button type="primary" htmlType="submit" block size="large" loading={isLoading} disabled={isLoading || success} style={{ borderRadius: "10px", fontWeight: 600 }}>
+                                <AnimatePresence mode="wait">
+                                    {!success ? (
+                                        <motion.span key="text" initial={{ opacity: 0, y: 2 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -2 }} transition={{ duration: 0.2 }}>
+                                            Send reset link
+                                        </motion.span>
+                                    ) : (
+                                        <motion.span key="check" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={{ type: "spring", stiffness: 180, damping: 15 }}>
+                                            <CheckAnimation />
+                                        </motion.span>
+                                    )}
+                                </AnimatePresence>
+                            </Button>
+                        </Form.Item>
+                    </Form>
+                </motion.div>
+
+                <div className="text-center">
+                    <button
+                        onClick={() => navigate("/login")}
+                        className="bg-transparent border-0 cursor-pointer text-[var(--color-text-secondary)] text-sm hover:text-[var(--color-primary)] transition-colors duration-150"
+                    >
+                        ← Back to sign in
+                    </button>
+                </div>
             </motion.div>
-        </div>
+        </AuthLayout>
     );
 };
 
