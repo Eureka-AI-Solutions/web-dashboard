@@ -10,9 +10,12 @@
     --color-primary: #5b7fff;
     --color-accent: #bc5fff;
     --color-text: #e5e7eb;
+    --color-text-secondary: #9ca3af;
+    --color-border: rgba(255, 255, 255, 0.08);
     --color-surface-elevated: rgba(255, 255, 255, 0.05);
     --color-hover: rgba(255, 255, 255, 0.1);
     --color-disabled: #2a2b35;
+    --color-primary-rgb: 91, 127, 255;
 
     /* Gradient overlays for dark theme */
     --gradient-primary-rgb: 91, 127, 255;
@@ -31,9 +34,11 @@
     --color-accent: #ec4899;
     --color-text: #1e293b;
     --color-text-secondary: #64748b;
+    --color-border: rgba(0, 0, 0, 0.1);
     --color-surface-elevated: rgba(99, 102, 241, 0.04);
     --color-hover: rgba(99, 102, 241, 0.08);
     --color-disabled: #e2e8f0;
+    --color-primary-rgb: 99, 102, 241;
 
     /* Gradient overlays for light theme */
     --gradient-primary-rgb: 99, 102, 241;
@@ -87,4 +92,18 @@ button:disabled:hover,
 
 .custom-checkbox .ant-checkbox-checked::after {
     border-color: var(--color-primary) !important;
+}
+
+/* Upload dragger */
+.upload-dragger.ant-upload-wrapper .ant-upload-drag {
+    background: var(--color-surface) !important;
+    border: 2px dashed var(--color-border) !important;
+    border-radius: 16px !important;
+    transition: all 0.2s ease !important;
+}
+
+.upload-dragger.ant-upload-wrapper .ant-upload-drag:hover,
+.upload-dragger.ant-upload-wrapper .ant-upload-drag-hover {
+    border-color: var(--color-primary) !important;
+    background: rgba(var(--color-primary-rgb), 0.04) !important;
 }

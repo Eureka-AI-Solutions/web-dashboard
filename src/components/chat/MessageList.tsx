@@ -5,7 +5,6 @@ import rehypeRaw from "rehype-raw";
 import remarkGfm from "remark-gfm";
 import SyntaxHighlighter from "react-syntax-highlighter";
 import {atomOneDark} from "react-syntax-highlighter/dist/esm/styles/hljs";
-import LogoLoader from "../shared/LogoLoader.tsx";
 import {CitationList} from "./Citation.tsx";
 import {Tooltip, message as antdMessage} from "antd";
 import {
@@ -15,12 +14,15 @@ import {
     FilePdfOutlined,
     FileWordOutlined,
     FileTextOutlined,
+    RobotOutlined,
 } from "@ant-design/icons";
+import {TypingIndicator} from "../shared/TypingIndicator.tsx";
 
 interface MessageListProps {
     messages: Message[];
     isStreaming?: boolean;
     isLoadingResponse?: boolean;
+    pipelineStep?: string;
     onEditMessage?: (messageId: string, content: string) => void;
 }
 
@@ -189,6 +191,7 @@ export const MessageList: React.FC<MessageListProps> = React.memo(({
     messages,
     isStreaming,
     isLoadingResponse,
+    pipelineStep,
     onEditMessage,
 }) => {
     const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -228,71 +231,77 @@ export const MessageList: React.FC<MessageListProps> = React.memo(({
                             />
                         </div>
                     ) : (
-                        <div
-                            className="px-4 py-3 markdown-content !bg-transparent"
-                            style={{position: "relative", maxWidth: "100%"}}
-                        >
-                            <div style={{display: "inline"}}>
-                                <ReactMarkdown
-                                    rehypePlugins={[rehypeRaw]}
-                                    remarkPlugins={[remarkGfm]}
-                                    components={{
-                                        code({inline, className, children, ...props}: any) {
-                                            const match = /language-(\w+)/.exec(className || '');
-                                            const language = match ? match[1] : '';
-                                            const isTerminal = ['bash', 'sh', 'shell', 'terminal', 'zsh'].includes(language);
+                        <div style={{display: "flex", gap: "10px", maxWidth: "100%", position: "relative"}}>
+                            <div
+                                className="py-3 markdown-content"
+                                style={{
+                                    position: "relative",
+                                    flex: 1,
+                                    minWidth: 0,
+                                }}
+                            >
+                                <div>
+                                    <ReactMarkdown
+                                        rehypePlugins={[rehypeRaw]}
+                                        remarkPlugins={[remarkGfm]}
+                                        components={{
+                                            code({inline, className, children, ...props}: any) {
+                                                const match = /language-(\w+)/.exec(className || '');
+                                                const language = match ? match[1] : '';
+                                                const isTerminal = ['bash', 'sh', 'shell', 'terminal', 'zsh'].includes(language);
 
-                                            return !inline && language ? (
-                                                <div className={isTerminal ? 'terminal-block' : ''}>
-                                                    <SyntaxHighlighter
-                                                        style={atomOneDark}
-                                                        language={language}
-                                                        PreTag="div"
-                                                        customStyle={isTerminal ? {
-                                                            background: '#1e1e1e',
-                                                            border: '1px solid #333',
-                                                            paddingTop: '2.5rem',
-                                                            paddingBottom: '1.25rem',
-                                                        } : undefined}
-                                                        codeTagProps={isTerminal ? {
-                                                            style: {
-                                                                fontFamily: '"SF Mono", Monaco, "Cascadia Code", "Roboto Mono", Consolas, "Courier New", monospace',
-                                                            }
-                                                        } : undefined}
-                                                        {...props}
-                                                    >
-                                                        {String(children).replace(/\n$/, '')}
-                                                    </SyntaxHighlighter>
-                                                </div>
-                                            ) : (
-                                                <code className={className} {...props}>
-                                                    {children}
-                                                </code>
-                                            );
-                                        },
-                                        p: ({children}) => (
-                                            <p style={{display: "inline"}}>{children}</p>
-                                        ),
-                                    }}
-                                >
-                                    {msg.content}
-                                </ReactMarkdown>
+                                                return !inline && language ? (
+                                                    <div className={isTerminal ? 'terminal-block' : ''}>
+                                                        <SyntaxHighlighter
+                                                            style={atomOneDark}
+                                                            language={language}
+                                                            PreTag="div"
+                                                            customStyle={isTerminal ? {
+                                                                background: '#1e1e1e',
+                                                                border: '1px solid #333',
+                                                                paddingTop: '2.5rem',
+                                                                paddingBottom: '1.25rem',
+                                                            } : undefined}
+                                                            codeTagProps={isTerminal ? {
+                                                                style: {
+                                                                    fontFamily: '"SF Mono", Monaco, "Cascadia Code", "Roboto Mono", Consolas, "Courier New", monospace',
+                                                                }
+                                                            } : undefined}
+                                                            {...props}
+                                                        >
+                                                            {String(children).replace(/\n$/, '')}
+                                                        </SyntaxHighlighter>
+                                                    </div>
+                                                ) : (
+                                                    <code className={className} {...props}>
+                                                        {children}
+                                                    </code>
+                                                );
+                                            },
+                                            p: ({children}) => (
+                                                <p>{children}</p>
+                                            ),
+                                        }}
+                                    >
+                                        {msg.content}
+                                    </ReactMarkdown>
+                                </div>
+                                {msg.sources && msg.sources.length > 0 && !isLastAssistant && (
+                                    <CitationList sources={msg.sources}/>
+                                )}
+                                <MessageActions
+                                    message={msg}
+                                    visible={hoveredId === msg.id && !isLastAssistant}
+                                    isUser={false}
+                                />
                             </div>
-                            {msg.sources && msg.sources.length > 0 && !isLastAssistant && (
-                                <CitationList sources={msg.sources}/>
-                            )}
-                            <MessageActions
-                                message={msg}
-                                visible={hoveredId === msg.id && !isLastAssistant}
-                                isUser={false}
-                            />
                         </div>
                     )}
                 </div>
             );
         })}
             {isLoadingResponse && (
-                <LogoLoader/>
+                <TypingIndicator step={pipelineStep}/>
             )}
         </>
     );

@@ -17,6 +17,7 @@ import {useNavigate, useParams} from "react-router-dom";
 import "../../assets/styles/markdown.css";
 import {LoadingFallback} from "../shared/LoadingFallback.tsx";
 import {MessageList} from "./MessageList.tsx";
+import {FileSearchOutlined, DiffOutlined, QuestionCircleOutlined, FileTextOutlined} from "@ant-design/icons";
 import {fetchSessions} from "../../utils/apiHelpers.ts";
 import {ChatTextarea} from "./ChatTextarea.tsx";
 import {SessionDocumentBar} from "./SessionDocumentBar.tsx";
@@ -39,6 +40,7 @@ const ChatArea = () => {
     const [messagesLoading, setMessagesLoading] = useState(false);
     const [isStreaming, setIsStreaming] = useState(false);
     const [isLoadingResponse, setIsLoadingResponse] = useState(false);
+    const [pipelineStep, setPipelineStep] = useState<string>("");
     const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
     const [previewDoc, setPreviewDoc] = useState<Document | null>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -169,10 +171,15 @@ const ChatArea = () => {
                 setIsStreaming(true);
             });
 
+            event.addEventListener("step", (e) => {
+                setPipelineStep(e.data);
+            });
+
             let firstChunk = true;
             event.addEventListener("message", (e) => {
                 if (firstChunk) {
                     setIsLoadingResponse(false);
+                    setPipelineStep("");
                     firstChunk = false;
                 }
                 const chunk = JSON.parse(e.data);
@@ -182,6 +189,7 @@ const ChatArea = () => {
             event.addEventListener("done", async () => {
                 setIsStreaming(false);
                 setIsLoadingResponse(false);
+                setPipelineStep("");
                 eventSourceRef.current = null;
                 event.close();
                 // Reload messages to get citations after streaming completes
@@ -193,6 +201,7 @@ const ChatArea = () => {
                 console.error("Stream error event:", e);
                 setIsStreaming(false);
                 setIsLoadingResponse(false);
+                setPipelineStep("");
                 eventSourceRef.current = null;
                 const errorMsg = e?.data || "Something went wrong. Please try again.";
                 message.error(errorMsg);
@@ -301,15 +310,15 @@ const ChatArea = () => {
                 />
                 <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 flex flex-col">
                     {messages?.length === 0 ? (
-                        <div className="flex-1 flex flex-col items-center justify-center">
+                        <div className="flex-1 flex flex-col items-center justify-center max-w-3xl mx-auto w-full px-4">
                             <motion.div
                                 initial={{opacity: 0, y: 20}}
                                 animate={{opacity: 1, y: 0}}
                                 transition={{duration: 0.5}}
-                                className="text-center"
+                                className="text-center mb-10"
                             >
                                 <h2
-                                    className="text-5xl sm:text-6xl font-bold mb-4"
+                                    className="text-4xl sm:text-5xl font-bold mb-3"
                                     style={{
                                         background: "linear-gradient(135deg, var(--color-primary), var(--color-accent))",
                                         WebkitBackgroundClip: "text",
@@ -320,11 +329,77 @@ const ChatArea = () => {
                                     What can I help you with?
                                 </h2>
                                 <p
-                                    className="text-lg sm:text-xl"
-                                    style={{color: "var(--color-text)", opacity: 0.7}}
+                                    className="text-base sm:text-lg"
+                                    style={{color: "var(--color-text)", opacity: 0.5}}
                                 >
-                                    Ask me anything, and I'll do my best to help.
+                                    Upload documents and ask anything about them.
                                 </p>
+                            </motion.div>
+
+                            <motion.div
+                                initial={{opacity: 0, y: 12}}
+                                animate={{opacity: 1, y: 0}}
+                                transition={{duration: 0.5, delay: 0.15}}
+                                className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-xl"
+                            >
+                                {[
+                                    {icon: <FileTextOutlined />, title: "Summarize a document", prompt: "Summarize the key points of the attached document"},
+                                    {icon: <FileSearchOutlined />, title: "Find specific info", prompt: "Find all mentions of"},
+                                    {icon: <DiffOutlined />, title: "Compare documents", prompt: "Compare the main ideas between these documents"},
+                                    {icon: <QuestionCircleOutlined />, title: "Ask a question", prompt: "What does the document say about"},
+                                ].map((card, i) => (
+                                    <motion.button
+                                        key={i}
+                                        initial={{opacity: 0, y: 10}}
+                                        animate={{opacity: 1, y: 0}}
+                                        transition={{duration: 0.3, delay: 0.25 + i * 0.07}}
+                                        whileHover={{y: -2, transition: {duration: 0.15}}}
+                                        whileTap={{scale: 0.98}}
+                                        onClick={() => {
+                                            setInput(card.prompt);
+                                            setTimeout(() => inputRef.current?.focus?.(), 0);
+                                        }}
+                                        style={{
+                                            background: "var(--color-surface)",
+                                            border: "1px solid var(--color-border, rgba(255,255,255,0.08))",
+                                            borderRadius: "14px",
+                                            padding: "16px 18px",
+                                            cursor: "pointer",
+                                            textAlign: "left",
+                                            display: "flex",
+                                            alignItems: "center",
+                                            gap: "12px",
+                                            transition: "border-color 0.15s ease, box-shadow 0.15s ease",
+                                        }}
+                                        onMouseEnter={(e) => {
+                                            e.currentTarget.style.borderColor = "var(--color-primary)";
+                                            e.currentTarget.style.boxShadow = "0 4px 20px rgba(var(--gradient-primary-rgb), 0.12)";
+                                        }}
+                                        onMouseLeave={(e) => {
+                                            e.currentTarget.style.borderColor = "var(--color-border, rgba(255,255,255,0.08))";
+                                            e.currentTarget.style.boxShadow = "none";
+                                        }}
+                                    >
+                                        <span style={{fontSize: "20px", flexShrink: 0, color: "var(--color-primary)"}}>{card.icon}</span>
+                                        <div>
+                                            <div style={{
+                                                fontWeight: 600,
+                                                fontSize: "0.875rem",
+                                                color: "var(--color-text)",
+                                                marginBottom: "2px",
+                                            }}>
+                                                {card.title}
+                                            </div>
+                                            <div style={{
+                                                fontSize: "0.75rem",
+                                                color: "var(--color-text)",
+                                                opacity: 0.45,
+                                            }}>
+                                                {card.prompt}
+                                            </div>
+                                        </div>
+                                    </motion.button>
+                                ))}
                             </motion.div>
                         </div>
                     ) : (
@@ -333,6 +408,7 @@ const ChatArea = () => {
                                 messages={messages}
                                 isStreaming={isStreaming}
                                 isLoadingResponse={isLoadingResponse}
+                                pipelineStep={pipelineStep}
                                 onEditMessage={handleEditMessage}
                             />
                             <div ref={messagesEndRef}/>
