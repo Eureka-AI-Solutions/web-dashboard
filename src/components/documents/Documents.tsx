@@ -23,7 +23,6 @@ import { api } from "../../api/api";
 import type { Document, DocumentStatus } from "../../types/document";
 import { BsFiletypeDocx } from "react-icons/bs";
 import moment from "moment";
-import { LoadingFallback } from "../shared/LoadingFallback";
 import { EditModal } from "./EditModal";
 import { useDocumentStatusStream } from "../../hooks/useDocumentStatusStream";
 import useSkeleton from "../../hooks/useSkeleton";
@@ -456,17 +455,19 @@ const Documents = () => {
         title={`Preview: ${previewDoc?.name}`}
         open={previewModal}
         onCancel={() => setPreviewModal(false)}
-        width="min(900px, 95vw)"
+        width="50vw"
+        centered
+        styles={{
+          body: {
+            height: "60vh",
+            padding: 0,
+            overflow: "hidden",
+          },
+        }}
         style={{ top: 20 }}
         footer={<Button onClick={() => setPreviewModal(false)}>Close</Button>}
       >
-        {previewLoading ? (
-          <div className="flex justify-center items-center h-[240px]">
-            <LoadingFallback />
-          </div>
-        ) : (
-          renderPreview()
-        )}
+        {previewLoading ? <Skeleton.Preview /> : renderPreview()}
       </Modal>
 
       <EditModal

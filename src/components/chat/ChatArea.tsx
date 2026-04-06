@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { message } from "antd";
 import { motion } from "framer-motion";
 import { api } from "../../api/api.ts";
@@ -32,6 +32,7 @@ import type { Document } from "../../types/document.ts";
 import useMobile from "../../hooks/useMobile.ts";
 import type { Tab } from "./Sidebar.tsx";
 import { LoadingFallback } from "../shared/LoadingFallback.tsx";
+import { getDocCacheKey, NEW_SESSION_KEY } from "../../utils/contants.ts";
 
 const ChatArea = () => {
   const navigate = useNavigate();
@@ -58,6 +59,14 @@ const ChatArea = () => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<any>(null);
   const eventSourceRef = useRef<EventSource | null>(null);
+
+  const cachedSessionDocumentIds = useMemo(() => {
+    try {
+      return JSON.parse(localStorage.getItem(getDocCacheKey(chatId)) || "[]");
+    } catch {
+      return [];
+    }
+  }, [chatId]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "auto" });
@@ -120,8 +129,10 @@ const ChatArea = () => {
         await loadMessages(activeChatSession.id);
       } else {
         setMessages([]);
-        setSessionDocumentIds([]);
       }
+
+      setSessionDocumentIds(cachedSessionDocumentIds);
+
       setTimeout(() => scrollToBottom(), 0);
       setMessagesLoading(false);
     };
@@ -294,6 +305,14 @@ const ChatArea = () => {
 
         if (!activeChatSession) {
           setActiveChatSession(response.data.session);
+
+          const oldKey = getDocCacheKey(NEW_SESSION_KEY);
+          const newKey = getDocCacheKey(sessionId);
+
+          const cachedIds = JSON.parse(localStorage.getItem(oldKey) || "[]");
+          localStorage.setItem(newKey, cachedIds);
+          localStorage.removeItem(oldKey);
+
           navigate(`/chat/${sessionId}`, { replace: true });
           await fetchSessions(setChatSessionHistory);
         }
@@ -310,18 +329,40 @@ const ChatArea = () => {
 
   const handleRemoveDocument = useCallback(
     (id: string) => {
-      setSessionDocumentIds(sessionDocumentIds.filter((docId) => docId !== id));
+      const filteredDocumentIds = sessionDocumentIds.filter(
+        (docId) => docId !== id,
+      );
+      setSessionDocumentIds(filteredDocumentIds);
+
+      if (filteredDocumentIds?.length === 0) {
+        localStorage.removeItem(getDocCacheKey(activeChatSession?.id));
+      } else {
+        localStorage.setItem(
+          getDocCacheKey(activeChatSession?.id),
+          JSON.stringify(filteredDocumentIds),
+        );
+      }
+
       // Close preview if this doc was being previewed
       setPreviewDoc((prev) => (prev?.id === id ? null : prev));
     },
-    [sessionDocumentIds, setSessionDocumentIds],
+    [
+      sessionDocumentIds,
+      setSessionDocumentIds,
+      activeChatSession,
+      cachedSessionDocumentIds,
+    ],
   );
 
   const handleDocumentsChanged = useCallback(
     (documentIds: string[]) => {
       setSessionDocumentIds(documentIds);
+      localStorage.setItem(
+        getDocCacheKey(activeChatSession?.id),
+        JSON.stringify(documentIds),
+      );
     },
-    [setSessionDocumentIds],
+    [setSessionDocumentIds, activeChatSession],
   );
 
   const handleDocumentClick = useCallback((doc: Document) => {
@@ -424,8 +465,12 @@ const ChatArea = () => {
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 flex flex-col">
-          {messagesLoading && <LoadingFallback />}
+        <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 flex flex-col relative">
+          {messagesLoading && (
+            <div className="absolute inset-0 z-50 flex items-center justify-center bg-[var(--color-bg)]/50 backdrop-blur-sm">
+              <LoadingFallback />
+            </div>
+          )}
 
           {!messagesLoading && messages?.length === 0 && (
             <div className="flex-1 flex flex-col items-center justify-center max-w-3xl mx-auto w-full px-4">

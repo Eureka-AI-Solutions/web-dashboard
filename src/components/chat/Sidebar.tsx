@@ -4,7 +4,7 @@ import {
   Badge,
   Checkbox,
   Empty,
-  message as antdMessage,
+  message,
   Popover,
   Progress,
   Tooltip,
@@ -165,7 +165,7 @@ export const Sidebar: React.FC<SourcesPanelProps> = ({
   const handleToggle = (doc: Document) => {
     const info = getStatusInfo(doc.status);
     if (!info.selectable) {
-      antdMessage.warning(`Cannot select: ${info.label}`);
+      message.warning(`Cannot select: ${info.label}`);
       return;
     }
     const newIds = documentIds.includes(doc.id)
