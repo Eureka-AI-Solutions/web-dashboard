@@ -422,8 +422,8 @@ export const Sidebar: React.FC<SourcesPanelProps> = ({
                     return (
                       <motion.div
                         key={doc.id}
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
                         exit={{ opacity: 0, scale: 0.95 }}
                         layout
                         onClick={() => onDocumentClick?.(doc)}

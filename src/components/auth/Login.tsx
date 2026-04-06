@@ -1,5 +1,11 @@
 import { Button, Checkbox, Divider, Form, Input, message } from "antd";
-import { MailOutlined, LockOutlined } from "@ant-design/icons";
+import {
+  MailOutlined,
+  LockOutlined,
+  ThunderboltOutlined,
+  AuditOutlined,
+  FileTextOutlined,
+} from "@ant-design/icons";
 import { motion } from "framer-motion";
 import { FaGoogle } from "react-icons/fa";
 import { useEffect, useState } from "react";
@@ -134,9 +140,12 @@ const Login = () => {
       }
       subtext="Upload any document and ask questions in plain English. Get cited answers drawn directly from your files."
       bullets={[
-        "Instant semantic search across all files",
-        "Every answer traceable to a source",
-        "PDF, DOCX, and TXT supported",
+        {
+          text: "Instant semantic search across all files",
+          icon: <ThunderboltOutlined />,
+        },
+        { text: "Every answer traceable to a source", icon: <AuditOutlined /> },
+        { text: "PDF, DOCX, and TXT supported", icon: <FileTextOutlined /> },
       ]}
       animation={<DocumentSearchAnimation />}
     >
@@ -249,7 +258,7 @@ const Login = () => {
             onClick={() => navigate("/signup")}
             className="bg-transparent border-0 cursor-pointer text-[var(--color-primary)] font-semibold text-sm p-0"
           >
-            Sign up free
+            Sign up
           </button>
         </p>
       </motion.div>

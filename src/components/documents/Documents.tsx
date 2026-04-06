@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import {
   Button,
   message,
@@ -50,6 +50,44 @@ const getFileIcon = (doc: Document) => {
 };
 
 const { Dragger } = Upload;
+
+const AnimatedProgress = ({ target }: { target: number }) => {
+  const [display, setDisplay] = useState(target);
+  const ref = useRef({ display: target, target });
+
+  useEffect(() => {
+    ref.current.target = target;
+  }, [target]);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      const { display: cur, target: t } = ref.current;
+
+      if (t > cur) {
+        // Real SSE value is ahead - catch up quickly
+        const step = Math.max(0.5, (t - cur) * 0.12);
+        const next = Math.min(cur + step, t);
+        ref.current.display = next;
+        setDisplay(next);
+      } else if (cur < 90) {
+        const next = cur + 0.04;
+        ref.current.display = next;
+        setDisplay(next);
+      }
+    }, 100);
+    return () => clearInterval(id);
+  }, []);
+
+  return (
+    <Progress
+      percent={Math.round(display)}
+      size="small"
+      strokeColor="#3b82f6"
+      showInfo={false}
+      style={{ maxWidth: "90px" }}
+    />
+  );
+};
 
 const Documents = () => {
   const [documents, setDocuments] = useState<Document[]>([]);
@@ -213,13 +251,7 @@ const Documents = () => {
             <span className="rounded-full w-[5px] h-[5px] bg-current" />
             {status.label}
           </div>
-          <Progress
-            percent={doc.progress}
-            size="small"
-            strokeColor="#3b82f6"
-            showInfo={false}
-            style={{ maxWidth: "90px" }}
-          />
+          <AnimatedProgress target={doc.progress} />
         </div>
       );
     }

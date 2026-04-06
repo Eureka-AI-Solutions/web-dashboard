@@ -34,12 +34,16 @@ const FileIndexAnimation = () => {
     const tl = createTimeline({ loop: true, loopDelay: 1000 });
 
     // 1. Upload box
-    tl.add(uploadBox, {
-      opacity: [0, 1],
-      translateY: [8, 0],
-      duration: 420,
-      ease: "outExpo",
-    });
+    tl.add(
+      uploadBox,
+      {
+        opacity: [0, 1],
+        translateY: [8, 0],
+        duration: 420,
+        ease: "outExpo",
+      },
+      "+=300",
+    );
 
     // 2. Arrow 1
     tl.add(

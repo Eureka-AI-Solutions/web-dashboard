@@ -1,5 +1,12 @@
 import { Button, Form, Input, message } from "antd";
-import { MailOutlined, LockOutlined, UserOutlined } from "@ant-design/icons";
+import {
+  MailOutlined,
+  LockOutlined,
+  UserOutlined,
+  UploadOutlined,
+  MessageOutlined,
+  SafetyCertificateOutlined,
+} from "@ant-design/icons";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState } from "react";
 import { api } from "../../api/api";
@@ -64,9 +71,12 @@ const SignUp = () => {
       }
       subtext="Create your account and start getting instant answers from your documents in minutes."
       bullets={[
-        "Upload PDFs, DOCX, and TXT files",
-        "Ask questions in plain English",
-        "Every answer backed by a source",
+        { text: "Upload PDFs, DOCX, and TXT files", icon: <UploadOutlined /> },
+        { text: "Ask questions in any language", icon: <MessageOutlined /> },
+        {
+          text: "Every answer backed by a source",
+          icon: <SafetyCertificateOutlined />,
+        },
       ]}
       animation={<FileIndexAnimation />}
     >
