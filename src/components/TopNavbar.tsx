@@ -112,7 +112,7 @@ const TopNavbar = () => {
 
       <div className="flex-1" />
 
-      {!isMobile && (
+      {!isMobile && isActive("/chat") && (
         <span className="text-sm sm:text-sm">{activeChatSession?.title}</span>
       )}
 

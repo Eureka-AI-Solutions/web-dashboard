@@ -193,6 +193,18 @@ button:disabled:hover,
     font-size: 0.875rem;
     color: rgba(255, 255, 255, 0.75);
 }
+.auth-animation-container {
+    margin-top: 40px;
+    width: 100%;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 12px;
+    padding: 20px 16px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
 .auth-bullet-check {
     font-size: 15px !important;
     color: rgba(255, 255, 255, 0.7) !important;

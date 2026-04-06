@@ -9,6 +9,7 @@ import { LoadingFallback } from "../../shared/LoadingFallback";
 import { CheckAnimation } from "../../shared/CheckAnimation";
 import axios from "axios";
 import AuthLayout from "../AuthLayout";
+import ShieldAnimation from "../animations/ShieldAnimation";
 
 interface ResetPasswordFormValues {
     password: string;
@@ -77,6 +78,7 @@ const ResetPassword = () => {
                     ? "This reset link is no longer valid. Request a new one and we'll send it right away."
                     : "Use at least 8 characters with a mix of letters and numbers for the best security."
             }
+            animation={<ShieldAnimation />}
         >
             <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
                 {isInvalid ? (

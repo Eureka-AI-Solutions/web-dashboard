@@ -224,8 +224,14 @@ const ChatArea = () => {
         const errorMsg = e?.data || "Something went wrong. Please try again.";
         message.error(errorMsg);
         event.close();
-        // Reload messages to clean up the empty streaming message
-        loadMessages(sessionId);
+        // Strip the empty optimistic assistant bubble locally
+        setMessages((prev) => {
+          const last = prev[prev.length - 1];
+          if (last && last.sender === SENDER_ASSISTANT && last.content === "") {
+            return prev.slice(0, -1);
+          }
+          return prev;
+        });
       });
     } catch (error) {
       console.error("Error streaming response:", error);
@@ -254,16 +260,28 @@ const ChatArea = () => {
     if (!input.trim() || isStreaming) return;
     setIsLoadingResponse(true);
 
+    const content = input.trim();
+    const editId = editingMessageId;
+
+    setInput("");
+    setEditingMessageId(null);
+
+    // If editing a failed message, delete it and everything after it before resending
+    if (editId) {
+      try {
+        await api.delete(`/v1/chat/message/${editId}`);
+      } catch (error) {
+        console.error("Failed to delete messages before edit:", error);
+      }
+    }
+
     const newMessage: CreateMessageRequest = {
-      content: input.trim(),
+      content,
       sender: SENDER_USER,
       sessionId: activeChatSession?.id || "",
       userId: user?.id,
       documentIds: sessionDocumentIds,
     };
-
-    setInput("");
-    setEditingMessageId(null);
 
     try {
       const response: AxiosResponse<CreateMessageResponse> = await api.post(
@@ -286,6 +304,7 @@ const ChatArea = () => {
     } catch (error) {
       console.error("Error sending message:", error);
       message.error("Failed to send message.");
+      setIsLoadingResponse(false);
     }
   };
 

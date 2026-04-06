@@ -8,6 +8,7 @@ import { httpStatuses } from "../../../utils/httpStatuses";
 import { CheckAnimation } from "../../shared/CheckAnimation";
 import { useNavigate } from "react-router-dom";
 import AuthLayout from "../AuthLayout";
+import EmailSendAnimation from "../animations/EmailSendAnimation";
 
 interface ForgotPasswordFormValues {
     email: string;
@@ -50,6 +51,7 @@ const ForgotPassword = () => {
         <AuthLayout
             heading="Account recovery made simple."
             subtext="We'll send a secure reset link to your inbox. It only takes a few seconds."
+            animation={<EmailSendAnimation />}
         >
             <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
                 <h1 className="text-[1.6rem] font-bold text-[var(--color-text)] mb-1.5">

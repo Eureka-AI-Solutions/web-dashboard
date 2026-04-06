@@ -9,6 +9,7 @@ import { httpStatuses } from "../../utils/httpStatuses";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import AuthLayout from "./AuthLayout";
+import DocumentSearchAnimation from "./animations/DocumentSearchAnimation";
 
 interface GoogleInitializeConfig {
   client_id: string;
@@ -137,6 +138,7 @@ const Login = () => {
         "Every answer traceable to a source",
         "PDF, DOCX, and TXT supported",
       ]}
+      animation={<DocumentSearchAnimation />}
     >
       <motion.div
         initial={{ opacity: 0, y: 12 }}

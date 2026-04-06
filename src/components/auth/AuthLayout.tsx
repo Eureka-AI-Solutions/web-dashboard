@@ -7,10 +7,11 @@ interface AuthLayoutProps {
     heading: React.ReactNode;
     subtext: string;
     bullets?: string[];
+    animation?: React.ReactNode;
     children: React.ReactNode;
 }
 
-const AuthLayout = ({ heading, subtext, bullets, children }: AuthLayoutProps) => {
+const AuthLayout = ({ heading, subtext, bullets, animation, children }: AuthLayoutProps) => {
     const navigate = useNavigate();
 
     return (
@@ -44,6 +45,12 @@ const AuthLayout = ({ heading, subtext, bullets, children }: AuthLayoutProps) =>
                                 </li>
                             ))}
                         </ul>
+                    )}
+
+                    {animation && (
+                        <div className="auth-animation-container">
+                            {animation}
+                        </div>
                     )}
                 </div>
             </div>

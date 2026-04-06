@@ -1,4 +1,5 @@
 import React, {useState, useCallback} from "react";
+import { motion } from "framer-motion";
 import {type Message, SENDER_USER} from "../../types/message.ts";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
@@ -132,8 +133,11 @@ export const MessageList: React.FC<MessageListProps> = React.memo(({
             const isLastAssistant = !isUser && isStreaming && idx === messages.length - 1;
 
             return (
-                <div
+                <motion.div
                     key={msg.id}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.2, ease: "easeOut" }}
                     className={`flex ${isUser ? "justify-end" : "justify-start"} relative pb-2`}
                     onMouseEnter={() => setHoveredId(msg.id)}
                     onMouseLeave={() => setHoveredId(null)}
@@ -215,7 +219,7 @@ export const MessageList: React.FC<MessageListProps> = React.memo(({
                             </div>
                         </div>
                     )}
-                </div>
+                </motion.div>
             );
         })}
             {isLoadingResponse && (
