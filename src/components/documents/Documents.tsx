@@ -27,6 +27,7 @@ import { EditModal } from "./EditModal";
 import { useDocumentStatusStream } from "../../hooks/useDocumentStatusStream";
 import useSkeleton from "../../hooks/useSkeleton";
 import Skeleton from "../shared/Skeleton";
+import { RotatingLines } from "react-loader-spinner";
 
 const statusConfig: Record<
   DocumentStatus,
@@ -84,7 +85,7 @@ const AnimatedProgress = ({ target }: { target: number }) => {
       size="small"
       strokeColor="#3b82f6"
       showInfo={false}
-      style={{ maxWidth: "90px" }}
+      style={{ maxWidth: "102px" }}
     />
   );
 };
@@ -248,7 +249,17 @@ const Documents = () => {
             className="inline-flex items-center gap-[5px] px-2 py-[3px] rounded-md text-[0.78rem] font-semibold mb-1"
             style={{ background: status.bg, color: status.color }}
           >
-            <span className="rounded-full w-[5px] h-[5px] bg-current" />
+            <RotatingLines
+              visible={true}
+              height="15"
+              width="15"
+              color={status.color}
+              strokeWidth="5"
+              animationDuration="0.75"
+              ariaLabel="rotating-lines-loading"
+              wrapperStyle={{}}
+              wrapperClass=""
+            />
             {status.label}
           </div>
           <AnimatedProgress target={doc.progress} />

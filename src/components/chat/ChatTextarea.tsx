@@ -53,7 +53,9 @@ export const ChatTextarea: React.FC<ChatTextareaProps> = ({
                 onClick={onCancelEdit}
                 className="bg-transparent border-0 cursor-pointer text-[var(--color-text)] opacity-60 p-1 flex items-center rounded hover:opacity-100 transition-opacity duration-150"
               >
-                <CloseOutlined style={{ fontSize: "12px", marginRight: "12px" }} />
+                <CloseOutlined
+                  style={{ fontSize: "12px", marginRight: "12px" }}
+                />
               </button>
             </motion.div>
           )}
@@ -153,18 +155,8 @@ export const ChatTextarea: React.FC<ChatTextareaProps> = ({
         </div>
 
         {/* Helper text */}
-        <p
-          className="text-xs mt-3 text-center opacity-50 text-[var(--color-text)]"
-        >
-          Press{" "}
-          <kbd className="px-2 py-1 rounded text-xs bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)]">
-            Enter
-          </kbd>{" "}
-          to {isEditing ? "resend" : "send"} &bull;{" "}
-          <kbd className="px-2 py-1 rounded text-xs bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)]">
-            Shift + Enter
-          </kbd>{" "}
-          for new line
+        <p className="text-xs mt-3 text-center opacity-50 text-[var(--color-text)]">
+          AI can make mistakes. Double check responses.
           {isEditing && (
             <>
               {" "}
