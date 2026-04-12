@@ -8,15 +8,10 @@ import SyntaxHighlighter from "react-syntax-highlighter";
 import { atomOneDark } from "react-syntax-highlighter/dist/esm/styles/hljs";
 import { CitationList } from "./Citation.tsx";
 import { Tooltip, message as antdMessage } from "antd";
-import {
-  CopyOutlined,
-  CheckOutlined,
-  EditOutlined,
-  FilePdfOutlined,
-  FileWordOutlined,
-  FileTextOutlined,
-} from "@ant-design/icons";
+import { CopyOutlined, CheckOutlined, EditOutlined } from "@ant-design/icons";
 import { TypingIndicator } from "../shared/TypingIndicator.tsx";
+import type { Document } from "../../types/document.ts";
+import { getFileIcon } from "../documents/utils.tsx";
 
 interface MessageListProps {
   messages: Message[];
@@ -26,19 +21,6 @@ interface MessageListProps {
   onEditMessage?: (messageId: string, content: string) => void;
   onCitationClick?: (documentId: string, documentName: string) => void;
 }
-
-const getFileIcon = (name: string) => {
-  const ext = name.split(".").pop()?.toLowerCase();
-  switch (ext) {
-    case "pdf":
-      return <FilePdfOutlined />;
-    case "doc":
-    case "docx":
-      return <FileWordOutlined />;
-    default:
-      return <FileTextOutlined />;
-  }
-};
 
 const MessageActions: React.FC<{
   message: Message;
@@ -100,21 +82,21 @@ const MessageActions: React.FC<{
   );
 };
 
-const AttachedDocuments: React.FC<{ documentNames: string[] }> = ({
-  documentNames,
+const AttachedDocuments: React.FC<{ documents: Document[] }> = ({
+  documents,
 }) => {
-  if (!documentNames || documentNames.length === 0) return null;
+  if (!documents || documents.length === 0) return null;
 
   return (
     <div className="flex flex-wrap gap-1 mb-1.5">
-      {documentNames.map((name, idx) => (
+      {documents.map((doc, idx) => (
         <div
           key={idx}
           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/15 text-[0.7rem] text-white/85 max-w-[150px]"
         >
-          <span className="text-[10px] shrink-0">{getFileIcon(name)}</span>
+          <span className="text-[10px] shrink-0">{getFileIcon(doc.ext)}</span>
           <span className="whitespace-nowrap overflow-hidden text-ellipsis">
-            {name}
+            {doc.name}
           </span>
         </div>
       ))}
@@ -154,7 +136,7 @@ export const MessageList: React.FC<MessageListProps> = React.memo(
                 <div className="relative max-w-[75%]">
                   <div className="px-4 py-2 rounded-xl rounded-br-none bg-[var(--color-primary)] text-white">
                     <AttachedDocuments
-                      documentNames={msg.documentNames || []}
+                      documents={msg.attachedDocuments || []}
                     />
                     <p className="text-sm sm:text-base leading-relaxed break-words">
                       {msg.content}

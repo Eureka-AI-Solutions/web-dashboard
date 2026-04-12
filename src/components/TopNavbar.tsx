@@ -91,7 +91,7 @@ const TopNavbar = () => {
         </span>
       </button>
 
-      <nav className="flex gap-0.5">
+      <nav className="flex gap-1">
         {navLinks.map(({ label, path }) => {
           const active = isActive(path);
           return (

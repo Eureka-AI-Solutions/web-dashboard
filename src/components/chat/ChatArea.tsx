@@ -116,9 +116,8 @@ const ChatArea = () => {
   }, [activeChatSession, loadMessages, navigate]);
 
   useEffect(() => {
-    if (!cachedSessionDocumentIds) return;
     setSessionDocumentIds(cachedSessionDocumentIds);
-  }, []);
+  }, [cachedSessionDocumentIds, setSessionDocumentIds]);
 
   useEffect(() => {
     setTimeout(() => scrollToBottom(), 0);

@@ -102,7 +102,7 @@ export const ChatSources: React.FC<ChatSourcesProps> = ({ disabled }) => {
       ) : (
         <>
           {sessionDocuments.map((doc) => {
-            const isActive = activeDocumentInPreview === doc.id;
+            const isActive = activeDocumentInPreview?.id === doc.id;
             const info = getStatusInfo(doc.status);
             return (
               <motion.div
@@ -111,7 +111,7 @@ export const ChatSources: React.FC<ChatSourcesProps> = ({ disabled }) => {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 onClick={() => setActiveDocumentInPreview(doc)}
-                className="flex items-start gap-[10px] px-[10px] py-[10px] rounded-[10px] cursor-pointer mb-1 transition-all duration-150"
+                className="flex items-start gap-2.5 p-2.5 rounded-[10px] cursor-pointer mb-1 transition-all duration-150"
                 style={{
                   background: isActive
                     ? "rgba(var(--color-primary-rgb), 0.1)"
