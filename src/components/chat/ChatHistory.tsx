@@ -1,21 +1,23 @@
-import React, { useEffect, useState, useMemo } from "react";
-import { Button, Popover } from "antd";
-import { DeleteOutlined, MessageOutlined } from "@ant-design/icons";
+import { useEffect, useMemo, useState } from "react";
+import { Button, Empty, Input, Popover, Space } from "antd";
+import {
+  DeleteOutlined,
+  MessageOutlined,
+  SearchOutlined,
+} from "@ant-design/icons";
 import { api } from "../../api/api.ts";
 import { useAuth } from "../../store/auth.ts";
 import { message } from "antd";
 import moment from "moment";
 import { useNavigate } from "react-router-dom";
 import { useChatSession } from "../../store/chatSession.ts";
-import { fetchSessions } from "../../utils/apiHelpers.ts";
 import type { ChatSession } from "../../types/chat.ts";
 import useSkeleton from "../../hooks/useSkeleton.ts";
 import Skeleton from "../shared/Skeleton.tsx";
+import { motion } from "framer-motion";
 
 interface ChatHistoryProps {
   collapsed: boolean;
-  onSelectChat: (id: string) => void;
-  currentChatId?: string;
 }
 
 interface DateGroup {
@@ -50,43 +52,48 @@ const groupSessionsByDate = (sessions: ChatSession[]): DateGroup[] => {
     .map(([label, sessions]) => ({ label, sessions }));
 };
 
-export const ChatHistory = ({
-  collapsed,
-  onSelectChat,
-  currentChatId,
-}: ChatHistoryProps) => {
+export const ChatHistory = ({ collapsed }: ChatHistoryProps) => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { chatSessionHistory, setChatSessionHistory, setActiveChatSession } =
-    useChatSession();
-  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const {
+    activeChatSession,
+    chatSessionHistory,
+    setActiveChatSession,
+    fetchChatSessionHistory,
+  } = useChatSession();
 
-  useEffect(() => {
-    if (!user) return;
-    if (chatSessionHistory && chatSessionHistory.length > 0) return;
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [searchChatSessionsInput, setSearchChatSessionsInput] = useState("");
+  const [hoveredSessionId, setHoveredSessionId] = useState<string | null>(null);
 
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSessionsLoading(true);
-    fetchSessions(setChatSessionHistory).finally(() =>
-      setSessionsLoading(false),
+  const filteredChatSessions = useMemo(() => {
+    if (!searchChatSessionsInput) return chatSessionHistory;
+    return chatSessionHistory.filter((ch) =>
+      ch.title.toLowerCase().includes(searchChatSessionsInput.toLowerCase()),
     );
-  }, []);
+  }, [searchChatSessionsInput, chatSessionHistory]);
 
   const dateGroups = useMemo(() => {
-    if (!chatSessionHistory || chatSessionHistory.length === 0) return [];
-    return groupSessionsByDate(chatSessionHistory);
-  }, [chatSessionHistory]);
+    if (!filteredChatSessions || filteredChatSessions.length === 0) return [];
+    return groupSessionsByDate(filteredChatSessions);
+  }, [filteredChatSessions]);
 
-  const handleDeleteChat = async (e: React.MouseEvent, id: string) => {
+  const sessionsLoading =
+    !!user && (!chatSessionHistory || chatSessionHistory?.length === 0);
+
+  useEffect(() => {
+    fetchChatSessionHistory();
+  }, []);
+
+  const handleDeleteChat = async (id: string) => {
     try {
-      e.stopPropagation();
       const response = await api.delete(`/v1/chat/${id}`);
       if (response.status === 200) {
-        if (currentChatId === id) {
+        if (activeChatSession?.id === id) {
           setActiveChatSession(null);
           navigate("/chat");
         }
-        await fetchSessions(setChatSessionHistory);
+        fetchChatSessionHistory();
         message.success("Chat deleted.");
       }
     } catch {
@@ -94,7 +101,7 @@ export const ChatHistory = ({
     }
   };
 
-  const skeletonItems = useSkeleton(sessionsLoading, 6);
+  const skeletonItems = useSkeleton(sessionsLoading, 10);
   if (skeletonItems) {
     return (
       <div className="px-3 py-4">
@@ -106,88 +113,142 @@ export const ChatHistory = ({
   }
 
   return (
-    <div className="px-3 py-4 space-y-1">
-      {dateGroups.map((group) => (
-        <div key={group.label}>
-          {!collapsed && (
-            <div className="text-[0.68rem] font-semibold text-[var(--color-text)] opacity-40 uppercase tracking-[0.05em] px-3 pt-[10px] pb-1">
-              {group.label}
-            </div>
-          )}
-          {group.sessions.map((session) => (
-            <div
-              key={session.id}
-              onClick={() => {
-                onSelectChat(session.id);
-                navigate(`/chat/${session.id}`);
-              }}
-              className={`p-3 rounded-lg cursor-pointer transition-colors duration-100 group overflow-hidden ${
-                currentChatId === session.id
-                  ? "bg-[var(--color-surface-elevated)]"
-                  : "hover:bg-[var(--color-hover)]"
-              }`}
-            >
-              <div
-                className={`flex items-center ${collapsed ? "justify-center" : "gap-2"}`}
-              >
-                {collapsed ? (
-                  <MessageOutlined
-                    style={{
-                      color: "var(--color-primary)",
-                      fontSize: "18px",
-                    }}
-                  />
-                ) : (
-                  <div className="flex-1 min-w-0 flex items-center justify-between">
-                    <div className="min-w-0 flex-1">
-                      <p
-                        className="text-sm font-medium truncate"
-                        style={{ color: "var(--color-text)" }}
-                      >
-                        {session.title}
-                      </p>
-                      <p
-                        className="text-[0.7rem]"
-                        style={{ color: "var(--color-text-secondary)" }}
-                      >
-                        {moment(session.createdAt).fromNow()}
-                      </p>
-                    </div>
-                    <Popover
-                      content={
-                        <div className="flex flex-col gap-2">
-                          <span className="text-[0.83rem]">
-                            Delete this chat?
-                          </span>
-                          <Button
-                            size="small"
-                            type="primary"
-                            danger
-                            onClick={(e) => handleDeleteChat(e, session.id)}
-                          >
-                            Delete
-                          </Button>
-                        </div>
-                      }
-                      trigger="click"
-                      placement="topRight"
-                    >
-                      <Button
-                        type="text"
-                        size="small"
-                        icon={<DeleteOutlined />}
-                        onClick={(e) => e.stopPropagation()}
-                        className="opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
-                        style={{ color: "var(--color-text)" }}
-                      />
-                    </Popover>
-                  </div>
-                )}
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      className="px-3 py-4 space-y-1"
+    >
+      <div
+        className={`w-full flex items-center justify-center h-10 border border-[var(--color-border)] transition-colors ease-out rounded-xl p-3 ${
+          isSearchFocused
+            ? "border-[var(--color-text)]"
+            : "hover:border-[var(--color-text)]"
+        }`}
+      >
+        <Space.Compact>
+          <SearchOutlined
+            className={"rotate-70 transition-colors ease-out"}
+            style={{
+              color: !isSearchFocused
+                ? "var(--color-border)"
+                : "var(--color-text)",
+            }}
+          />
+          <Input
+            onChange={(e) => setSearchChatSessionsInput(e.target.value)}
+            onFocus={() => setIsSearchFocused(true)}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget)) {
+                setIsSearchFocused(false);
+              }
+            }}
+            placeholder={"Search chats"}
+            className={"w-full h-full  p-3"}
+            variant="borderless"
+            allowClear
+          />
+        </Space.Compact>
+      </div>
+      {dateGroups?.length > 0 ? (
+        dateGroups.map((group) => (
+          <div key={group.label}>
+            {!collapsed && (
+              <div className="text-[0.68rem] font-semibold text-[var(--color-text)] opacity-40 uppercase tracking-[0.05em] px-3 pt-[10px] pb-1">
+                {group.label}
               </div>
-            </div>
-          ))}
-        </div>
-      ))}
-    </div>
+            )}
+            {group.sessions.map((session) => (
+              <motion.div
+                key={session.id}
+                initial={{ scale: 1 }}
+                whileTap={
+                  hoveredSessionId === session.id
+                    ? { scale: 1 }
+                    : { scale: 0.98 }
+                }
+                exit={{ scale: 1 }}
+                transition={{ duration: 0.1 }}
+                onClick={() => setActiveChatSession(session)}
+                className={`p-3 rounded-lg cursor-pointer transition-colors duration-100 group overflow-hidden ${
+                  activeChatSession?.id === session.id
+                    ? "bg-[var(--color-surface-elevated)]"
+                    : "hover:bg-[var(--color-hover)]"
+                }`}
+              >
+                <div
+                  className={`flex items-center ${collapsed ? "justify-center" : "gap-2"}`}
+                >
+                  {collapsed ? (
+                    <MessageOutlined
+                      style={{
+                        color: "var(--color-primary)",
+                        fontSize: "18px",
+                      }}
+                    />
+                  ) : (
+                    <div className="flex-1 min-w-0 flex items-center justify-between">
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className="text-sm font-medium truncate"
+                          style={{ color: "var(--color-text)" }}
+                        >
+                          {session.title}
+                        </p>
+                        <p
+                          className="text-[0.7rem]"
+                          style={{ color: "var(--color-text-secondary)" }}
+                        >
+                          {moment(session.createdAt).fromNow()}
+                        </p>
+                      </div>
+                      <div
+                        onMouseEnter={() => setHoveredSessionId(session.id)}
+                        onMouseLeave={() => setHoveredSessionId(null)}
+                      >
+                        <Popover
+                          content={
+                            <div className="flex flex-col gap-2">
+                              <span className="text-[0.83rem]">
+                                Delete this chat?
+                              </span>
+                              <Button
+                                size="small"
+                                type="primary"
+                                danger
+                                onClick={() => handleDeleteChat(session.id)}
+                              >
+                                Delete
+                              </Button>
+                            </div>
+                          }
+                          trigger="click"
+                          placement="topRight"
+                        >
+                          <Button
+                            type="text"
+                            size="small"
+                            icon={<DeleteOutlined />}
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onMouseDown={(e) => e.stopPropagation()}
+                            onClick={(e) => e.stopPropagation()}
+                            className="opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
+                            style={{ color: "var(--color-text)" }}
+                          />
+                        </Popover>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        ))
+      ) : (
+        <Empty
+          description="No chat sessions found"
+          className="mt-10 w-50 h-20"
+        />
+      )}
+    </motion.div>
   );
 };

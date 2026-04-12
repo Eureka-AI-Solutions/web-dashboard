@@ -14,6 +14,7 @@ import logo from "../assets/logo.svg";
 import type { MenuProps } from "antd";
 import { useChatSession } from "../store/chatSession.ts";
 import useMobile from "../hooks/useMobile.ts";
+import { motion } from "framer-motion";
 
 const navLinks = [
   { label: "Chat", path: "/chat" },
@@ -90,22 +91,22 @@ const TopNavbar = () => {
         </span>
       </button>
 
-      {/* Nav links */}
       <nav className="flex gap-0.5">
         {navLinks.map(({ label, path }) => {
           const active = isActive(path);
           return (
-            <button
+            <motion.button
               key={path}
+              whileTap={{ scale: 0.95 }}
               onClick={() => navigate(path)}
-              className={`px-[14px] py-[5px] rounded-lg border-0 cursor-pointer text-sm transition-all duration-150 ${
+              className={`px-[14px] py-[5px] rounded-lg border-0 cursor-pointer text-sm transition-all duration-100 ${
                 active
                   ? "bg-[var(--color-primary)] text-white font-semibold"
                   : "bg-transparent text-[var(--color-text-secondary)] font-medium hover:bg-[var(--color-surface-elevated)] hover:text-[var(--color-text)]"
               }`}
             >
               {label}
-            </button>
+            </motion.button>
           );
         })}
       </nav>

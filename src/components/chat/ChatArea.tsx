@@ -16,16 +16,16 @@ import { useNavigate, useParams } from "react-router-dom";
 import "../../assets/styles/markdown.css";
 import { MessageList } from "./MessageList.tsx";
 import { ChatEmptyState } from "./ChatEmptyState.tsx";
-import { fetchSessions } from "../../utils/apiHelpers.ts";
 import { ChatTextarea } from "./ChatTextarea.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { DocumentPreviewPanel } from "./DocumentPreviewPanel.tsx";
-import type { Document } from "../../types/document.ts";
 import useMobile from "../../hooks/useMobile.ts";
 import type { Tab } from "./Sidebar.tsx";
 import { LoadingFallback } from "../shared/LoadingFallback.tsx";
 import { getDocCacheKey, NEW_SESSION_KEY } from "../../utils/contants.ts";
 import { MobileTopNavbar } from "../MobileTopNavbar.tsx";
+import { MobileSidebar } from "./MobileSidebar.tsx";
+import type { Document } from "../../types/document.ts";
 
 const ChatArea = () => {
   const navigate = useNavigate();
@@ -35,20 +35,20 @@ const ChatArea = () => {
   const { chatId } = useParams<{ chatId?: string }>();
   const {
     activeChatSession,
-    setActiveChatSession,
-    setChatSessionHistory,
     sessionDocumentIds,
+    setActiveChatSession,
+    fetchChatSessionHistory,
     setSessionDocumentIds,
+    setActiveDocumentInPreview,
   } = useChatSession();
   const { user, accessToken } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
-  const [messagesLoading, setMessagesLoading] = useState(false);
+  const [messagesLoading, setMessagesLoading] = useState(true);
   const [isStreaming, setIsStreaming] = useState(false);
   const [isLoadingResponse, setIsLoadingResponse] = useState(false);
   const [pipelineStep, setPipelineStep] = useState<string>("");
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
-  const [previewDoc, setPreviewDoc] = useState<Document | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<any>(null);
   const eventSourceRef = useRef<EventSource | null>(null);
@@ -83,54 +83,46 @@ const ChatArea = () => {
     });
   };
 
-  const loadMessages = async (sessionId: string) => {
-    try {
-      if (!sessionId) return;
-
-      const response = await api.get(`/v1/chat/${sessionId}/messages`);
-      if (response.status === httpStatuses.OK) {
-        setMessages(response.data);
-        setTimeout(() => scrollToBottom(), 100);
+  const loadMessages = useCallback(
+    async (sessionId: string) => {
+      try {
+        if (!sessionId) return;
+        setMessagesLoading(true);
+        const response = await api.get(`/v1/chat/${sessionId}/messages`);
+        if (response.status === httpStatuses.OK) {
+          navigate(`/chat/${sessionId}`);
+          setMessages(response.data);
+          setTimeout(() => scrollToBottom(), 100);
+        }
+      } catch (error) {
+        message.error("Failed to load messages.");
+        console.error("Error loading messages:", error);
+      } finally {
+        setMessagesLoading(false);
       }
-    } catch (error) {
-      message.error("Failed to load messages.");
-      console.error("Error loading messages:", error);
-    }
-  };
-
-  const loadChatSession = async (sessionId: string) => {
-    try {
-      const response = await api.get(`/v1/chat/${sessionId}`);
-      if (response.status === httpStatuses.OK) {
-        setActiveChatSession(response.data);
-        await loadMessages(sessionId);
-      }
-    } catch (error) {
-      message.error("Failed to load chat session.");
-      console.error("Error loading chat session:", error);
-      navigate("/chat");
-    }
-  };
+    },
+    [navigate],
+  );
 
   useEffect(() => {
-    const initializeChat = async () => {
-      setMessagesLoading(true);
-      if (chatId) {
-        await loadChatSession(chatId);
-      } else if (activeChatSession) {
-        navigate(`/chat/${activeChatSession.id}`, { replace: true });
-        await loadMessages(activeChatSession.id);
-      } else {
-        setMessages([]);
-      }
-
-      setSessionDocumentIds(cachedSessionDocumentIds);
-
-      setTimeout(() => scrollToBottom(), 0);
+    if (!activeChatSession) {
+      setMessages([]);
       setMessagesLoading(false);
-    };
-    initializeChat();
-  }, [chatId]);
+      navigate("/chat");
+      return;
+    }
+
+    loadMessages(activeChatSession?.id);
+  }, [activeChatSession, loadMessages, navigate]);
+
+  useEffect(() => {
+    if (!cachedSessionDocumentIds) return;
+    setSessionDocumentIds(cachedSessionDocumentIds);
+  }, []);
+
+  useEffect(() => {
+    setTimeout(() => scrollToBottom(), 0);
+  }, []);
 
   useEffect(() => {
     if (!activeChatSession?.id || !accessToken) return;
@@ -145,7 +137,7 @@ const ChatArea = () => {
         const newSession = { ...activeChatSession, title: e.data };
         setActiveChatSession(newSession);
 
-        fetchSessions(setChatSessionHistory);
+        fetchChatSessionHistory();
       } catch (err) {
         console.error("Failed to parse title_update:", err);
       }
@@ -164,7 +156,6 @@ const ChatArea = () => {
     accessToken,
     activeChatSession,
     setActiveChatSession,
-    setChatSessionHistory,
   ]);
 
   const streamResponse = async (messageId: string, sessionId: string) => {
@@ -307,7 +298,7 @@ const ChatArea = () => {
           localStorage.removeItem(oldKey);
 
           navigate(`/chat/${sessionId}`, { replace: true });
-          await fetchSessions(setChatSessionHistory);
+          fetchChatSessionHistory();
         }
 
         await loadMessages(sessionId);
@@ -320,63 +311,17 @@ const ChatArea = () => {
     }
   };
 
-  const handleRemoveDocument = useCallback(
-    (id: string) => {
-      const filteredDocumentIds = sessionDocumentIds.filter(
-        (docId) => docId !== id,
-      );
-      setSessionDocumentIds(filteredDocumentIds);
-
-      if (filteredDocumentIds?.length === 0) {
-        localStorage.removeItem(getDocCacheKey(activeChatSession?.id));
-      } else {
-        localStorage.setItem(
-          getDocCacheKey(activeChatSession?.id),
-          JSON.stringify(filteredDocumentIds),
-        );
-      }
-
-      // Close preview if this doc was being previewed
-      setPreviewDoc((prev) => (prev?.id === id ? null : prev));
-    },
-    [
-      sessionDocumentIds,
-      setSessionDocumentIds,
-      activeChatSession,
-      cachedSessionDocumentIds,
-    ],
-  );
-
-  const handleDocumentsChanged = useCallback(
-    (documentIds: string[]) => {
-      setSessionDocumentIds(documentIds);
-      localStorage.setItem(
-        getDocCacheKey(activeChatSession?.id),
-        JSON.stringify(documentIds),
-      );
-    },
-    [setSessionDocumentIds, activeChatSession],
-  );
-
-  const handleDocumentClick = useCallback((doc: Document) => {
-    setPreviewDoc((prev) => (prev?.id === doc.id ? null : doc));
-  }, []);
-
   const handleCitationClick = useCallback(
     (documentId: string, documentName: string) => {
       const ext = documentName.split(".").pop() || "";
-      const shell = {
+      const docPreview: Partial<Document> = {
         id: documentId,
         name: documentName,
-        ext,
-        url: "",
-        userId: "",
         status: "ready" as const,
         progress: 100,
-        createdAt: "",
-        updatedAt: "",
+        ext,
       };
-      setPreviewDoc((prev) => (prev?.id === documentId ? null : shell));
+      setActiveDocumentInPreview(docPreview);
     },
     [],
   );
@@ -405,19 +350,13 @@ const ChatArea = () => {
         />
       )}
 
-      {(!isMobile || mobileSourcesOpen) && (
-        <Sidebar
-          documentIds={sessionDocumentIds}
-          onRemoveDocument={handleRemoveDocument}
-          onDocumentsChanged={handleDocumentsChanged}
-          onDocumentClick={handleDocumentClick}
-          activePreviewId={previewDoc?.id || null}
-          disabled={isStreaming}
-          currentChatId={chatId}
-          isMobile={isMobile}
-          onMobileClose={() => setMobileSourcesOpen(false)}
-          initialTab={mobilePanelTab}
+      {isMobile ? (
+        <MobileSidebar
+          isStreaming={isStreaming}
+          onMobileMenuClose={() => setMobileSourcesOpen(false)}
         />
+      ) : (
+        <Sidebar isStreaming={isStreaming} initialTab={mobilePanelTab} />
       )}
 
       <div className="flex flex-col flex-1 min-w-0">
@@ -430,7 +369,7 @@ const ChatArea = () => {
 
         <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 flex flex-col relative">
           {messagesLoading && (
-            <div className="absolute inset-0 z-50 flex items-center justify-center bg-[var(--color-bg)]/50 backdrop-blur-sm">
+            <div className="absolute inset-0 z-50 flex items-center justify-center">
               <LoadingFallback />
             </div>
           )}
@@ -475,12 +414,7 @@ const ChatArea = () => {
         />
       </div>
 
-      {/* Right preview panel */}
-      <DocumentPreviewPanel
-        document={previewDoc}
-        onClose={() => setPreviewDoc(null)}
-        isMobile={isMobile}
-      />
+      <DocumentPreviewPanel />
     </div>
   );
 };

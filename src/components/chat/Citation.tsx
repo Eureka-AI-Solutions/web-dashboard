@@ -66,27 +66,29 @@ export const CitationList: React.FC<CitationListProps> = ({
       className="flex flex-wrap gap-1.5 mt-3"
     >
       {grouped.map((doc, idx) => (
-        <button
-          onClick={() => onCitationClick?.(doc.id, doc.name)}
-          className="inline-flex items-center gap-[5px] px-[9px] py-[3px] rounded-[20px] border border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-[var(--color-text-secondary)] text-[0.75rem] font-medium transition-all duration-150 leading-[1.4] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] hover:bg-[rgba(var(--color-primary-rgb),0.08)]"
-          style={{ cursor: onCitationClick ? "pointer" : "default" }}
-        >
-          <span className="w-4 h-4 rounded-full bg-[var(--color-border)] flex items-center justify-center text-[9px] font-bold shrink-0 text-[var(--color-text)]">
-            {idx + 1}
-          </span>
-
-          <span className="text-xs shrink-0">{getFileIcon(doc.name)}</span>
-
-          <span className="max-w-[160px] overflow-hidden text-ellipsis whitespace-nowrap">
-            {truncateName(doc.name)}
-          </span>
-
-          {doc.count > 1 && (
-            <span className="text-[0.68rem] opacity-60 font-normal">
-              ×{doc.count}
+        <div key={doc.id}>
+          <button
+            onClick={() => onCitationClick?.(doc.id, doc.name)}
+            className="inline-flex items-center gap-[5px] px-[9px] py-[3px] rounded-[20px] border border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-[var(--color-text-secondary)] text-[0.75rem] font-medium transition-all duration-150 leading-[1.4] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] hover:bg-[rgba(var(--color-primary-rgb),0.08)]"
+            style={{ cursor: onCitationClick ? "pointer" : "default" }}
+          >
+            <span className="w-4 h-4 rounded-full bg-[var(--color-border)] flex items-center justify-center text-[9px] font-bold shrink-0 text-[var(--color-text)]">
+              {idx + 1}
             </span>
-          )}
-        </button>
+
+            <span className="text-xs shrink-0">{getFileIcon(doc.name)}</span>
+
+            <span className="max-w-[160px] overflow-hidden text-ellipsis whitespace-nowrap">
+              {truncateName(doc.name)}
+            </span>
+
+            {doc.count > 1 && (
+              <span className="text-[0.68rem] opacity-60 font-normal">
+                ×{doc.count}
+              </span>
+            )}
+          </button>
+        </div>
       ))}
     </motion.div>
   );
