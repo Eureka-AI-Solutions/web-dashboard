@@ -1,7 +1,7 @@
 import { CloseOutlined, FileOutlined, PlusOutlined } from "@ant-design/icons";
 import { Popover } from "antd";
 import { DocumentSelector } from "../documents/DocumentSelector.tsx";
-import { getFileIcon, getStatusInfo } from "../documents/utils.tsx";
+import { formatFileType, getFileIcon, getStatusInfo } from "../documents/utils.tsx";
 import { motion } from "framer-motion";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useChatSession } from "../../store/chatSession.ts";
@@ -19,6 +19,7 @@ export const ChatSources: React.FC<ChatSourcesProps> = ({ disabled }) => {
     activeDocumentInPreview,
     setActiveDocumentInPreview,
     toggleDocument,
+    documentsVersion,
   } = useChatSession();
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [allDocuments, setAllDocuments] = useState<Document[]>([]);
@@ -30,7 +31,7 @@ export const ChatSources: React.FC<ChatSourcesProps> = ({ disabled }) => {
   const loadDocuments = useCallback(async () => {
     try {
       const res = await api.get("/v1/documents");
-      setAllDocuments(res.data);
+      setAllDocuments(Array.isArray(res.data) ? res.data : []);
     } catch (e) {
       console.error("Failed to load documents: ", e);
     } finally {
@@ -38,11 +39,11 @@ export const ChatSources: React.FC<ChatSourcesProps> = ({ disabled }) => {
     }
   }, []);
 
+  // Depending on allDocuments here re-fired forever for an empty library: the
+  // fetch always stores a fresh array, so the dep changed and length was still 0.
   useEffect(() => {
-    if (allDocuments && allDocuments.length > 0) return;
-
     loadDocuments();
-  }, [allDocuments, loadDocuments]);
+  }, [loadDocuments, documentsVersion]);
 
   if (loading) {
     return (
@@ -56,7 +57,7 @@ export const ChatSources: React.FC<ChatSourcesProps> = ({ disabled }) => {
 
   return (
     <>
-      {sessionDocumentIds.length === 0 ? (
+      {!sessionDocumentIds || sessionDocumentIds.length === 0 ? (
         <div className="flex flex-col items-center justify-center h-[140px] gap-2">
           <FileOutlined
             style={{
@@ -139,7 +140,7 @@ export const ChatSources: React.FC<ChatSourcesProps> = ({ disabled }) => {
                   </div>
                   <div className="flex items-center gap-1">
                     <span className="text-[0.7rem] uppercase text-[var(--color-text-secondary)]">
-                      {doc.ext}
+                      {formatFileType(doc.ext)}
                     </span>
                     <span style={{ color: info.color, fontSize: "11px" }}>
                       {info.icon}

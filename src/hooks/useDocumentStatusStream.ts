@@ -13,6 +13,7 @@ export const useDocumentStatusStream = (
 ) => {
     const { accessToken } = useAuth();
     const eventSourceRef = useRef<EventSource | null>(null);
+    const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const connect = useCallback(() => {
         if (!accessToken || eventSourceRef.current) return;
@@ -40,13 +41,19 @@ export const useDocumentStatusStream = (
             eventSourceRef.current = null;
             // Reconnect after 3 seconds
             // eslint-disable-next-line react-hooks/immutability
-            setTimeout(connect, 3000);
+            reconnectTimerRef.current = setTimeout(connect, 3000);
         };
 
         eventSourceRef.current = eventSource;
     }, [accessToken, onStatusUpdate]);
 
     const disconnect = useCallback(() => {
+        // Cancel a pending retry too, otherwise it resurrects the stream after
+        // unmount and leaks an EventSource nobody can close.
+        if (reconnectTimerRef.current) {
+            clearTimeout(reconnectTimerRef.current);
+            reconnectTimerRef.current = null;
+        }
         if (eventSourceRef.current) {
             eventSourceRef.current.close();
             eventSourceRef.current = null;

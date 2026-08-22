@@ -26,7 +26,7 @@ const TopNavbar = () => {
   const location = useLocation();
   const { user } = useAuth();
   const isMobile = useMobile();
-  const { activeChatSession } = useChatSession();
+  const { activeChatSession, refreshDocuments } = useChatSession();
   const { theme, setTheme } = useTheme();
   const [uploading, setUploading] = useState(false);
 
@@ -69,6 +69,9 @@ const TopNavbar = () => {
         });
         options.onSuccess?.("ok");
         message.success("Document uploaded");
+        // Without this the new file stays invisible to the Sources panel,
+        // which caches its list, until a full page reload.
+        refreshDocuments();
       } catch (err) {
         options.onError?.(err);
         message.error("Failed to upload document");
@@ -79,19 +82,19 @@ const TopNavbar = () => {
   };
 
   return (
-    <header className="flex items-center h-[52px] px-5 gap-1 border-b border-[var(--color-border)] bg-[var(--color-surface)] shrink-0 sticky top-0 z-[100]">
+    <header className="flex items-center h-[52px] px-3 sm:px-5 gap-1 border-b border-[var(--color-border)] bg-[var(--color-surface)] shrink-0 sticky top-0 z-[100]">
       {/* Logo */}
       <button
         onClick={() => navigate("/chat")}
-        className="flex items-center gap-2 bg-transparent border-0 cursor-pointer p-0 mr-2 text-[var(--color-text)]"
+        className="flex items-center gap-2 bg-transparent border-0 cursor-pointer p-0 mr-1 sm:mr-2 text-[var(--color-text)] shrink-0"
       >
         <img src={logo} alt="" className="w-6 h-6" />
-        <span className="font-bold text-[0.95rem] tracking-[-0.01em]">
+        <span className="hidden sm:inline font-bold text-[0.95rem] tracking-[-0.01em]">
           Eureka
         </span>
       </button>
 
-      <nav className="flex gap-1">
+      <nav className="flex gap-1 shrink-0">
         {navLinks.map(({ label, path }) => {
           const active = isActive(path);
           return (
