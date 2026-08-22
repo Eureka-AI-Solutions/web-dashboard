@@ -27,11 +27,9 @@ export const MobileTopNavbar: React.FC<MobileTopNavbarProps> = ({
         Chats
       </button>
 
-      <div className="flex-1" />
-
-      <span>{activeChatSession?.title}</span>
-
-      <div className="flex-1" />
+      <span className="flex-1 min-w-0 text-center text-sm font-medium text-[var(--color-text)] truncate px-2">
+        {activeChatSession?.title}
+      </span>
 
       <button
         onClick={() => {
