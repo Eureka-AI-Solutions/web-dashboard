@@ -5,7 +5,7 @@ import type { Document, DocumentStatus } from "../../types/document.ts";
 import { useDocumentStatusStream } from "../../hooks/useDocumentStatusStream.ts";
 import { getDocCacheKey } from "../../utils/contants.ts";
 import { useChatSession } from "../../store/chatSession.ts";
-import { getFileIcon, getStatusInfo } from "./utils.tsx";
+import { formatFileType, getFileIcon, getStatusInfo } from "./utils.tsx";
 
 interface DocumentSelectorProps {
   allDocuments: Document[];
@@ -129,7 +129,7 @@ export const DocumentSelector: React.FC<DocumentSelectorProps> = ({
                       {doc.name}
                     </div>
                     <div className="text-[0.7rem] text-[var(--color-text-secondary)] uppercase">
-                      {doc.ext}
+                      {formatFileType(doc.ext)}
                     </div>
                   </div>
                   <Tooltip title={info.label}>
