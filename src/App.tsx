@@ -14,26 +14,30 @@ const ChatArea = lazy(() => import("./components/chat/ChatArea.tsx"));
 const Profile = lazy(() => import("./components/Profile.tsx"));
 const MainLayout = lazy(() => import("./components/MainLayout.tsx"));
 const NotFound = lazy(() => import("./NotFound.tsx"));
+const RouteErrorBoundary = lazy(() => import("./components/shared/RouteErrorBoundary.tsx"));
+
+const errorElement = <RouteErrorBoundary/>;
 
 const router = createBrowserRouter([
-    {path: "/login", element: <Login/>},
-    {path: "/signup", element: <SignUp/>},
-    {path: "/forgot", element: <ForgotPassword/>},
-    {path: "/reset-password", element: <ResetPassword/>},
+    {path: "/login", element: <Login/>, errorElement},
+    {path: "/signup", element: <SignUp/>, errorElement},
+    {path: "/forgot", element: <ForgotPassword/>, errorElement},
+    {path: "/reset-password", element: <ResetPassword/>, errorElement},
 
     {
         path: "/",
         element: <MainLayout/>,
+        errorElement,
         children: [
             { index: true, element: <Navigate to="chat" replace /> },
-            {path: "chat", element: <ChatArea/>},
-            {path: "chat/:chatId", element: <ChatArea/>},
-            {path: "documents", element: <Documents/>},
-            {path: "profile", element: <Profile/>},
+            {path: "chat", element: <ChatArea/>, errorElement},
+            {path: "chat/:chatId", element: <ChatArea/>, errorElement},
+            {path: "documents", element: <Documents/>, errorElement},
+            {path: "profile", element: <Profile/>, errorElement},
         ]
     },
 
-    {path: "/verify-email", element: <VerifyEmail/>},
+    {path: "/verify-email", element: <VerifyEmail/>, errorElement},
     {path: "*", element: <NotFound/>},
 ]);
 
