@@ -78,12 +78,19 @@ export const ChatHistory = ({ collapsed }: ChatHistoryProps) => {
     return groupSessionsByDate(filteredChatSessions);
   }, [filteredChatSessions]);
 
-  const sessionsLoading =
-    !!user && (!chatSessionHistory || chatSessionHistory?.length === 0);
+  // chatSessionHistory is always an array, so it can never stand in for
+  // "still loading"; track the first fetch explicitly.
+  const [sessionsLoading, setSessionsLoading] = useState(!!user);
 
   useEffect(() => {
-    fetchChatSessionHistory();
-  }, []);
+    let cancelled = false;
+    Promise.resolve(fetchChatSessionHistory()).finally(() => {
+      if (!cancelled) setSessionsLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchChatSessionHistory]);
 
   const handleDeleteChat = async (id: string) => {
     try {
@@ -168,7 +175,11 @@ export const ChatHistory = ({ collapsed }: ChatHistoryProps) => {
                 }
                 exit={{ scale: 1 }}
                 transition={{ duration: 0.1 }}
-                onClick={() => setActiveChatSession(session)}
+                onClick={() => {
+                  if (activeChatSession?.id === session.id) return;
+                  setActiveChatSession(session);
+                  navigate(`/chat/${session.id}`);
+                }}
                 className={`p-3 rounded-lg cursor-pointer transition-colors duration-100 group overflow-hidden ${
                   activeChatSession?.id === session.id
                     ? "bg-[var(--color-surface-elevated)]"

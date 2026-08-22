@@ -7,6 +7,7 @@ import {
   type CreateMessageRequest,
   type CreateMessageResponse,
   type Message,
+  type SourceCitation,
   SENDER_ASSISTANT,
   SENDER_USER,
 } from "../../types/message.ts";
@@ -25,7 +26,6 @@ import { LoadingFallback } from "../shared/LoadingFallback.tsx";
 import { getDocCacheKey, NEW_SESSION_KEY } from "../../utils/contants.ts";
 import { MobileTopNavbar } from "../MobileTopNavbar.tsx";
 import { MobileSidebar } from "./MobileSidebar.tsx";
-import type { Document } from "../../types/document.ts";
 
 const ChatArea = () => {
   const navigate = useNavigate();
@@ -39,7 +39,7 @@ const ChatArea = () => {
     setActiveChatSession,
     fetchChatSessionHistory,
     setSessionDocumentIds,
-    setActiveDocumentInPreview,
+    openCitationInPreview,
   } = useChatSession();
   const { user, accessToken } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
@@ -52,6 +52,9 @@ const ChatArea = () => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<any>(null);
   const eventSourceRef = useRef<EventSource | null>(null);
+  // Chat whose messages are already in state, so the URL-sync effect below can
+  // skip a redundant reload (e.g. right after we created the session ourselves).
+  const loadedChatIdRef = useRef<string | null>(null);
 
   const cachedSessionDocumentIds = useMemo(() => {
     try {
@@ -83,37 +86,61 @@ const ChatArea = () => {
     });
   };
 
-  const loadMessages = useCallback(
-    async (sessionId: string) => {
-      try {
-        if (!sessionId) return;
-        setMessagesLoading(true);
-        const response = await api.get(`/v1/chat/${sessionId}/messages`);
-        if (response.status === httpStatuses.OK) {
-          navigate(`/chat/${sessionId}`);
-          setMessages(response.data);
-          setTimeout(() => scrollToBottom(), 100);
-        }
-      } catch (error) {
-        message.error("Failed to load messages.");
-        console.error("Error loading messages:", error);
-      } finally {
-        setMessagesLoading(false);
+  // Never navigates: routing is driven by the URL effect below, and a reload
+  // that also moved the URL would fight whatever the user just clicked.
+  const loadMessages = useCallback(async (sessionId: string) => {
+    if (!sessionId) return;
+    try {
+      const response = await api.get(`/v1/chat/${sessionId}/messages`);
+      if (response.status === httpStatuses.OK) {
+        setMessages(Array.isArray(response.data) ? response.data : []);
+        setTimeout(() => scrollToBottom(), 100);
       }
-    },
-    [navigate],
-  );
+    } catch (error) {
+      message.error("Failed to load messages.");
+      console.error("Error loading messages:", error);
+    }
+  }, []);
 
   useEffect(() => {
-    if (!activeChatSession) {
+    if (!chatId) {
+      loadedChatIdRef.current = null;
+      setActiveChatSession(null);
       setMessages([]);
       setMessagesLoading(false);
-      navigate("/chat");
       return;
     }
 
-    loadMessages(activeChatSession?.id);
-  }, [activeChatSession, loadMessages, navigate]);
+    if (loadedChatIdRef.current === chatId) return;
+
+    let cancelled = false;
+    setMessagesLoading(true);
+
+    (async () => {
+      try {
+        if (useChatSession.getState().activeChatSession?.id !== chatId) {
+          const res = await api.get(`/v1/chat/${chatId}`);
+          if (cancelled) return;
+          if (!res.data?.id) throw new Error("chat not found");
+          setActiveChatSession(res.data);
+        }
+        await loadMessages(chatId);
+        if (!cancelled) loadedChatIdRef.current = chatId;
+      } catch (error) {
+        if (cancelled) return;
+        console.error("Error opening chat:", error);
+        message.error("Chat not found.");
+        setActiveChatSession(null);
+        navigate("/chat", { replace: true });
+      } finally {
+        if (!cancelled) setMessagesLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [chatId, loadMessages, navigate, setActiveChatSession]);
 
   useEffect(() => {
     setSessionDocumentIds(cachedSessionDocumentIds);
@@ -133,8 +160,11 @@ const ChatArea = () => {
 
     titleEvent.addEventListener("title_update", (e) => {
       try {
-        const newSession = { ...activeChatSession, title: e.data };
-        setActiveChatSession(newSession);
+        // Read the session off the store instead of closing over it, so this
+        // effect does not have to depend on the whole object (which it also
+        // replaces; that combination reopened the stream on every update).
+        const current = useChatSession.getState().activeChatSession;
+        if (current) setActiveChatSession({ ...current, title: e.data });
 
         fetchChatSessionHistory();
       } catch (err) {
@@ -153,8 +183,8 @@ const ChatArea = () => {
   }, [
     activeChatSession?.id,
     accessToken,
-    activeChatSession,
     setActiveChatSession,
+    fetchChatSessionHistory,
   ]);
 
   const streamResponse = async (messageId: string, sessionId: string) => {
@@ -292,10 +322,13 @@ const ChatArea = () => {
           const oldKey = getDocCacheKey(NEW_SESSION_KEY);
           const newKey = getDocCacheKey(sessionId);
 
-          const cachedIds = JSON.parse(localStorage.getItem(oldKey) || "[]");
+          const cachedIds = localStorage.getItem(oldKey) || "[]";
           localStorage.setItem(newKey, cachedIds);
           localStorage.removeItem(oldKey);
 
+          // Claim the id before navigating so the URL-sync effect does not
+          // re-fetch (and flash the loader over) the reply we are about to stream.
+          loadedChatIdRef.current = sessionId;
           navigate(`/chat/${sessionId}`, { replace: true });
           fetchChatSessionHistory();
         }
@@ -311,18 +344,11 @@ const ChatArea = () => {
   };
 
   const handleCitationClick = useCallback(
-    (documentId: string, documentName: string) => {
-      const ext = documentName.split(".").pop() || "";
-      const docPreview: Partial<Document> = {
-        id: documentId,
-        name: documentName,
-        status: "ready" as const,
-        progress: 100,
-        ext,
-      };
-      setActiveDocumentInPreview(docPreview);
+    (citation: SourceCitation) => {
+      openCitationInPreview(citation);
+      if (isMobile) setMobileSourcesOpen(false);
     },
-    [],
+    [openCitationInPreview, isMobile],
   );
 
   const handleEditMessage = useCallback(
@@ -351,6 +377,9 @@ const ChatArea = () => {
 
       {isMobile ? (
         <MobileSidebar
+          open={mobileSourcesOpen}
+          activeTab={mobilePanelTab}
+          onTabChange={setMobilePanelTab}
           isStreaming={isStreaming}
           onMobileMenuClose={() => setMobileSourcesOpen(false)}
         />
