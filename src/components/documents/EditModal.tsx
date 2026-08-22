@@ -22,6 +22,10 @@ export const EditModal: React.FC<ModalProps> = ({open, id, setOpen, loadDocument
     useEffect(() => {
         if (!open || !id) return;
 
+        // Clear first, otherwise the previously edited document's name is shown
+        // (and can be saved onto this one) until the request comes back.
+        form.resetFields();
+
         const fetchDocument = async () => {
             try {
                 const response = await api.get(`/v1/documents/${id}/details`);
@@ -35,7 +39,7 @@ export const EditModal: React.FC<ModalProps> = ({open, id, setOpen, loadDocument
             }
         }
         fetchDocument();
-    }, [open]);
+    }, [open, id, form]);
 
     const onFinish = async (payload: EditDocumentPayload) => {
         setIsEditBtnLoading(true);

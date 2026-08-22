@@ -24,10 +24,12 @@ import type { Document, DocumentStatus } from "../../types/document";
 import { BsFiletypeDocx } from "react-icons/bs";
 import moment from "moment";
 import { EditModal } from "./EditModal";
+import { formatFileType } from "./utils";
 import { useDocumentStatusStream } from "../../hooks/useDocumentStatusStream";
 import useSkeleton from "../../hooks/useSkeleton";
 import Skeleton from "../shared/Skeleton";
 import { RotatingLines } from "react-loader-spinner";
+import { useChatSession } from "../../store/chatSession";
 
 const statusConfig: Record<
   DocumentStatus,
@@ -91,6 +93,7 @@ const AnimatedProgress = ({ target }: { target: number }) => {
 };
 
 const Documents = () => {
+  const { refreshDocuments } = useChatSession();
   const [documents, setDocuments] = useState<Document[]>([]);
   const [documentsLoading, setDocumentsLoading] = useState(true);
   const skeletonRows = useSkeleton(documentsLoading, 5);
@@ -130,7 +133,10 @@ const Documents = () => {
     setDocumentsLoading(true);
     try {
       const res = await api.get("/v1/documents");
-      setDocuments(res.data);
+      setDocuments(Array.isArray(res.data) ? res.data : []);
+    } catch {
+      message.error("Failed to load documents");
+      setDocuments([]);
     } finally {
       setDocumentsLoading(false);
     }
@@ -155,6 +161,7 @@ const Documents = () => {
         options.onSuccess?.("ok");
         message.success("Document uploaded");
         await loadDocuments();
+        refreshDocuments();
       } catch (err) {
         options.onError?.(err);
         message.error("Failed to upload document");
@@ -179,6 +186,7 @@ const Documents = () => {
       await api.delete(`/v1/documents/${id}`);
       message.success("Document deleted");
       await loadDocuments();
+      refreshDocuments();
     } catch {
       message.error("Failed to delete document");
     }
@@ -212,6 +220,13 @@ const Documents = () => {
     }
   };
 
+  const closePreview = () => {
+    setPreviewModal(false);
+    setPreviewDoc(null);
+    setPreviewContent("");
+    setPreviewError("");
+  };
+
   const renderPreview = () => {
     if (previewError)
       return (
@@ -233,8 +248,7 @@ const Documents = () => {
     return (
       <iframe
         src={iframeSrc}
-        className="w-full border-0"
-        style={{ height: "70vh" }}
+        className="w-full h-full border-0"
         title="Document Preview"
       />
     );
@@ -429,7 +443,7 @@ const Documents = () => {
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.2, delay: index * 0.03 }}
-                className={`grid grid-cols-[1fr_180px_140px_140px_100px] px-5 py-[14px] items-center transition-colors duration-150 hover:bg-[var(--color-surface-elevated)] ${index < documents.length - 1 ? "border-b border-[var(--color-border)]" : ""}`}
+                className={`grid grid-cols-[1fr_140px_140px_140px_100px] px-5 py-[14px] items-center transition-colors duration-150 hover:bg-[var(--color-surface-elevated)] ${index < documents.length - 1 ? "border-b border-[var(--color-border)]" : ""}`}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-accent)] flex items-center justify-center text-white text-[15px] shrink-0">
@@ -440,7 +454,7 @@ const Documents = () => {
                   </span>
                 </div>
                 <div className="text-[0.8rem] text-[var(--color-text-secondary)] font-medium">
-                  {doc.ext.toUpperCase().replace(".", "")}
+                  {formatFileType(doc.ext)}
                 </div>
                 <div>{renderDocumentStatus(doc)}</div>
                 <div className="text-[0.8rem] text-[var(--color-text-secondary)]">
@@ -473,7 +487,7 @@ const Documents = () => {
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-[0.72rem] font-medium text-[var(--color-text-secondary)] uppercase">
-                        {doc.ext.replace(".", "")}
+                        {formatFileType(doc.ext)}
                       </span>
                       <span className="text-[var(--color-text-secondary)] opacity-40">
                         ·
@@ -495,9 +509,9 @@ const Documents = () => {
       )}
 
       <Modal
-        title={`Preview: ${previewDoc?.name}`}
+        title={`Preview: ${previewDoc?.name ?? ""}`}
         open={previewModal}
-        onCancel={() => setPreviewModal(false)}
+        onCancel={closePreview}
         width="50vw"
         centered
         styles={{
@@ -508,7 +522,7 @@ const Documents = () => {
           },
         }}
         style={{ top: 20 }}
-        footer={<Button onClick={() => setPreviewModal(false)}>Close</Button>}
+        footer={<Button onClick={closePreview}>Close</Button>}
       >
         {previewLoading ? <Skeleton.Preview /> : renderPreview()}
       </Modal>
