@@ -13,6 +13,17 @@ export interface SourceCitation {
   relevanceScore: number;
   confidenceScore: number;
   position: number;
+  /** Qdrant point id of the chunk this citation came from. */
+  chunkId?: string;
+  /**
+   * Character range of the cited passage inside the document's stored text.
+   * -1 means the chunk was indexed before offsets were tracked; fall back to
+   * locating `chunkContent` in the text instead.
+   */
+  startChar?: number;
+  endChar?: number;
+  page?: number;
+  sectionPath?: string;
 }
 
 export interface MessageMetrics {

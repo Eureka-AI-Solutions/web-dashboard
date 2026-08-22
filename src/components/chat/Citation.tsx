@@ -6,11 +6,12 @@ import {
   FileOutlined,
 } from "@ant-design/icons";
 import { motion } from "framer-motion";
+import { Tooltip } from "antd";
 import type { SourceCitation } from "../../types/message";
 
 interface CitationListProps {
   sources: SourceCitation[];
-  onCitationClick?: (documentId: string, documentName: string) => void;
+  onCitationClick?: (citation: SourceCitation) => void;
 }
 
 const getFileIcon = (name: string) => {
@@ -35,28 +36,22 @@ export const CitationList: React.FC<CitationListProps> = ({
   sources,
   onCitationClick,
 }) => {
-  const grouped = useMemo(() => {
-    const map = new Map<
-      string,
-      { name: string; count: number; bestExcerpt: string; score: number }
-    >();
-    for (const s of sources) {
-      const existing = map.get(s.documentId);
-      if (!existing || s.relevanceScore > existing.score) {
-        map.set(s.documentId, {
-          name: s.documentName,
-          count: (existing?.count ?? 0) + 1,
-          bestExcerpt: s.chunkContent,
-          score: s.relevanceScore,
-        });
-      } else {
-        existing.count += 1;
-      }
-    }
-    return Array.from(map.entries()).map(([id, val]) => ({ id, ...val }));
+  // One chip per cited passage; collapsing by document would make it
+  // impossible to open the specific place an answer came from. Numbering must
+  // match the inline [n] markers, so it follows the citation order as sent.
+  const passages = useMemo(() => {
+    const seen = new Set<string>();
+    return sources
+      .map((source, idx) => ({ source, label: idx + 1 }))
+      .filter(({ source }) => {
+        const key = `${source.documentId}:${source.startChar ?? -1}:${source.chunkContent.slice(0, 60)}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
   }, [sources]);
 
-  if (grouped.length === 0) return null;
+  if (passages.length === 0) return null;
 
   return (
     <motion.div
@@ -65,30 +60,42 @@ export const CitationList: React.FC<CitationListProps> = ({
       transition={{ duration: 0.2, delay: 0.1 }}
       className="flex flex-wrap gap-1.5 mt-3"
     >
-      {grouped.map((doc, idx) => (
-        <div key={doc.id}>
+      {passages.map(({ source, label }) => (
+        <Tooltip
+          key={source.id || `${source.documentId}-${label}`}
+          title={
+            <span className="text-[0.75rem]">
+              {source.sectionPath ? `${source.sectionPath} — ` : ""}
+              {source.chunkContent.slice(0, 220)}
+              {source.chunkContent.length > 220 ? "…" : ""}
+            </span>
+          }
+          styles={{ root: { maxWidth: 360 } }}
+        >
           <button
-            onClick={() => onCitationClick?.(doc.id, doc.name)}
+            onClick={() => onCitationClick?.(source)}
             className="inline-flex items-center gap-[5px] px-[9px] py-[3px] rounded-[20px] border border-[var(--color-border)] bg-[var(--color-surface-elevated)] text-[var(--color-text-secondary)] text-[0.75rem] font-medium transition-all duration-150 leading-[1.4] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] hover:bg-[rgba(var(--color-primary-rgb),0.08)]"
             style={{ cursor: onCitationClick ? "pointer" : "default" }}
           >
             <span className="w-4 h-4 rounded-full bg-[var(--color-border)] flex items-center justify-center text-[9px] font-bold shrink-0 text-[var(--color-text)]">
-              {idx + 1}
+              {label}
             </span>
 
-            <span className="text-xs shrink-0">{getFileIcon(doc.name)}</span>
+            <span className="text-xs shrink-0">
+              {getFileIcon(source.documentName)}
+            </span>
 
             <span className="max-w-[160px] overflow-hidden text-ellipsis whitespace-nowrap">
-              {truncateName(doc.name)}
+              {truncateName(source.documentName)}
             </span>
 
-            {doc.count > 1 && (
+            {!!source.page && (
               <span className="text-[0.68rem] opacity-60 font-normal">
-                ×{doc.count}
+                p.{source.page}
               </span>
             )}
           </button>
-        </div>
+        </Tooltip>
       ))}
     </motion.div>
   );

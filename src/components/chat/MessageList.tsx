@@ -1,6 +1,11 @@
 import React, { useState, useCallback } from "react";
 import { motion } from "framer-motion";
-import { type Message, SENDER_USER } from "../../types/message.ts";
+import {
+  type Message,
+  type SourceCitation,
+  SENDER_USER,
+} from "../../types/message.ts";
+import { withCitationMarkers } from "./citationMarkers.ts";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import remarkGfm from "remark-gfm";
@@ -19,7 +24,7 @@ interface MessageListProps {
   isLoadingResponse?: boolean;
   pipelineStep?: string;
   onEditMessage?: (messageId: string, content: string) => void;
-  onCitationClick?: (documentId: string, documentName: string) => void;
+  onCitationClick?: (citation: SourceCitation) => void;
 }
 
 const MessageActions: React.FC<{
@@ -156,7 +161,19 @@ export const MessageList: React.FC<MessageListProps> = React.memo(
               ) : (
                 <div className="flex gap-[10px] max-w-full relative">
                   <div className="py-3 markdown-content relative flex-1 min-w-0">
-                    <div>
+                    <div
+                      onClick={(e) => {
+                        // The markers are raw HTML injected into the markdown,
+                        // so catch their clicks by delegation.
+                        const marker = (e.target as HTMLElement).closest(
+                          "[data-citation]",
+                        );
+                        if (!marker) return;
+                        const n = Number(marker.getAttribute("data-citation"));
+                        const source = msg.sources?.[n - 1];
+                        if (source) onCitationClick?.(source);
+                      }}
+                    >
                       <ReactMarkdown
                         rehypePlugins={[rehypeRaw]}
                         remarkPlugins={[remarkGfm]}
@@ -216,7 +233,10 @@ export const MessageList: React.FC<MessageListProps> = React.memo(
                           p: ({ children }) => <p>{children}</p>,
                         }}
                       >
-                        {msg.content}
+                        {withCitationMarkers(
+                          msg.content,
+                          msg.sources?.length ?? 0,
+                        )}
                       </ReactMarkdown>
                     </div>
                     {msg.sources &&

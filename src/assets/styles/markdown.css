@@ -224,3 +224,72 @@
 .markdown-content > *:last-child {
     margin-bottom: 0;
 }
+/* Cited passage in the document preview
+   Two treatments: an exact quote gets a solid amber highlight, while a whole
+   section a summary was derived from gets a soft tinted band; painting 15
+   pages in solid amber just reads as "everything is highlighted". */
+
+:root {
+    --citation-accent: #f97316;
+    --citation-accent-rgb: 249, 115, 22;
+}
+
+@keyframes citation-flash {
+    0%   { background: rgba(var(--citation-accent-rgb), 0.75); }
+    100% { background: rgba(var(--citation-accent-rgb), 0.32); }
+}
+
+@keyframes citation-region-flash {
+    0%   { background: rgba(var(--citation-accent-rgb), 0.6); }
+    100% { background: rgba(var(--citation-accent-rgb), 0.22); }
+}
+
+.citation-highlight,
+.citation-region {
+    color: inherit;
+    scroll-margin: 40vh 0;
+}
+
+/* Both render inline so wrapped text highlights line by line, which reads much
+   better in a document than one big block. A region is simply softer. */
+.citation-highlight {
+    background: rgba(var(--citation-accent-rgb), 0.34);
+    box-shadow: 0 0 0 1px rgba(var(--citation-accent-rgb), 0.85);
+    border-radius: 3px;
+    padding: 0.06em 0.16em;
+    animation: citation-flash 1.4s ease-out 1;
+}
+
+.citation-region {
+    background: rgba(var(--citation-accent-rgb), 0.22);
+    box-shadow: 0 0 0 1px rgba(var(--citation-accent-rgb), 0.45);
+    border-radius: 3px;
+    padding: 0.06em 0.16em;
+    animation: citation-region-flash 1.6s ease-out 1;
+}
+
+/* Inline [n] citation markers inside an assistant message */
+.citation-marker {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.15em;
+    height: 1.15em;
+    margin: 0 0.1em;
+    padding: 0 0.28em;
+    border: 0;
+    border-radius: 0.35em;
+    background: var(--color-surface-elevated);
+    color: var(--color-text-secondary);
+    font-size: 0.72em;
+    font-weight: 700;
+    line-height: 1;
+    vertical-align: super;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.citation-marker:hover {
+    background: var(--citation-accent);
+    color: #fff;
+}
