@@ -122,7 +122,8 @@ const focusWithinRegion = (
 /** Do the stored offsets still point at the passage we expect? */
 const offsetsLookRight = (text: string, target: Target) => {
   const { startChar, endChar, chunkContent } = target;
-  if (startChar < 0 || endChar <= startChar || endChar > text.length) return false;
+  if (startChar < 0 || endChar <= startChar || endChar > text.length)
+    return false;
   if (!chunkContent) return true;
 
   const expected = normalizeNeedle(chunkContent).slice(0, 40);

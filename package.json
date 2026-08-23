@@ -10,8 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:cov": "vitest run --coverage",
-    "e2e": "playwright test"
+    "test:cov": "vitest run --coverage"
   },
   "dependencies": {
     "@ant-design/icons": "5.x",
