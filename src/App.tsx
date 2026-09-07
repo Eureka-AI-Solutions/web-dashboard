@@ -10,6 +10,8 @@ const ForgotPassword = lazy(() => import("./components/auth/reset-password/Forgo
 const ResetPassword = lazy(() => import("./components/auth/reset-password/ResetPassword.tsx"));
 const VerifyEmail = lazy(() => import("./components/auth/VerifyEmail.tsx"));
 const Documents = lazy(() => import("./components/documents/Documents.tsx"));
+const QuizList = lazy(() => import("./components/quiz/QuizList.tsx"));
+const QuizPage = lazy(() => import("./components/quiz/QuizPage.tsx"));
 const ChatArea = lazy(() => import("./components/chat/ChatArea.tsx"));
 const Profile = lazy(() => import("./components/Profile.tsx"));
 const MainLayout = lazy(() => import("./components/MainLayout.tsx"));
@@ -33,6 +35,8 @@ const router = createBrowserRouter([
             {path: "chat", element: <ChatArea/>, errorElement},
             {path: "chat/:chatId", element: <ChatArea/>, errorElement},
             {path: "documents", element: <Documents/>, errorElement},
+            {path: "quizzes", element: <QuizList/>, errorElement},
+            {path: "quizzes/:id", element: <QuizPage/>, errorElement},
             {path: "profile", element: <Profile/>, errorElement},
         ]
     },

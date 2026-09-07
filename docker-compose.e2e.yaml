@@ -1,0 +1,94 @@
+# full stack for e2e, api and ai are expected next to this repo
+# docker compose -f docker-compose.e2e.yaml up --build
+# keys go in e2e/.env.e2e (gitignored)
+
+x-broker-env: &broker-env
+  RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+  RABBITMQ_EXCHANGE: eureka_events
+  RABBITMQ_QUEUE: ai_layer_events
+  RABBITMQ_ROUTING_KEY: "#"
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: eureka
+      POSTGRES_PASSWORD: eureka
+      POSTGRES_DB: eureka
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eureka"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  qdrant:
+    image: qdrant/qdrant:latest
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  fake-gcs:
+    image: fsouza/fake-gcs-server:latest
+    # -data creates the bucket up front so the first upload doesn't 404
+    command: ["-scheme", "http", "-port", "4443", "-public-host", "fake-gcs:4443", "-external-url", "http://fake-gcs:4443", "-backend", "memory", "-data", "/data"]
+    volumes:
+      - ./e2e/gcs-seed:/data
+
+  api-layer:
+    build:
+      context: ../api
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    environment:
+      <<: *broker-env
+      APP_ENV: local
+      DB_DEBUG: "false"
+      DATABASE_HOST: postgres
+      DATABASE_PORT: "5432"
+      DATABASE_USER: eureka
+      DATABASE_PASSWORD: eureka
+      DATABASE_NAME: eureka
+      STORAGE_EMULATOR_HOST: http://fake-gcs:4443
+      GCS_PROJECT_ID: e2e
+      GCS_BUCKET_NAME: e2e-docs
+      GCS_SERVICE_EMAIL: e2e@example.com
+      GCS_SIGNED_URL_EXPIRY: "15m"
+      GOOGLE_APPLICATION_CREDENTIALS: /app/gcp-key.json
+    env_file: [e2e/.env.e2e]
+    ports: ["8081:8080"]
+
+  ai-layer:
+    build:
+      context: ../ai
+      dockerfile: Dockerfile.e2e
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+      qdrant: { condition: service_started }
+      api-layer: { condition: service_started }
+    environment:
+      <<: *broker-env
+      PYTHONUNBUFFERED: "1"
+      QDRANT_STORE_URL: http://qdrant:6333
+      GO_API_URL: http://api-layer:8080/api/v1/service
+      RERANKER_BACKEND: "off"
+      HIERARCHY_MODE: structural
+    env_file: [e2e/.env.e2e]
+    ports: ["8000:8000"]
+
+  web-dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile.e2e
+    environment:
+      VITE_API_URL: http://localhost:8081/api
+    depends_on:
+      api-layer: { condition: service_started }
+    ports: ["5173:5173"]
+
+# playwright runs on the host: E2E_BASE_URL=http://localhost:5173 npx playwright test

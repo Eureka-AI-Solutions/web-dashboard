@@ -2,6 +2,8 @@ import axios from "axios";
 import { useAuth } from "../store/auth.ts";
 
 const getApiURL = (env: "local" | "prod") => {
+  const override = import.meta.env.VITE_API_URL as string | undefined;
+  if (override) return override;
   switch (env) {
     case "local":
       return "http://localhost:8080/api";

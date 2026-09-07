@@ -23,7 +23,12 @@ import { DocumentPreviewPanel } from "./DocumentPreviewPanel.tsx";
 import useMobile from "../../hooks/useMobile.ts";
 import type { Tab } from "./Sidebar.tsx";
 import { LoadingFallback } from "../shared/LoadingFallback.tsx";
-import { getDocCacheKey, NEW_SESSION_KEY } from "../../utils/contants.ts";
+import {
+  getDocCacheKey,
+  NEW_SESSION_KEY,
+  readSocraticDefault,
+  writeSocraticDefault,
+} from "../../utils/contants.ts";
 import { MobileTopNavbar } from "../MobileTopNavbar.tsx";
 import { MobileSidebar } from "./MobileSidebar.tsx";
 
@@ -40,6 +45,7 @@ const ChatArea = () => {
     fetchChatSessionHistory,
     setSessionDocumentIds,
     openCitationInPreview,
+    setSocraticMode,
   } = useChatSession();
   const { user, accessToken } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
@@ -49,6 +55,23 @@ const ChatArea = () => {
   const [isLoadingResponse, setIsLoadingResponse] = useState(false);
   const [pipelineStep, setPipelineStep] = useState<string>("");
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [pendingSocratic, setPendingSocratic] = useState(readSocraticDefault);
+
+  const socraticMode = activeChatSession
+    ? (activeChatSession.socraticMode ?? false)
+    : pendingSocratic;
+
+  const handleToggleSocratic = useCallback(
+    (next: boolean) => {
+      if (useChatSession.getState().activeChatSession) {
+        setSocraticMode(next);
+      } else {
+        setPendingSocratic(next);
+        writeSocraticDefault(next);
+      }
+    },
+    [setSocraticMode],
+  );
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<any>(null);
   const eventSourceRef = useRef<EventSource | null>(null);
@@ -305,6 +328,7 @@ const ChatArea = () => {
       sessionId: activeChatSession?.id || "",
       userId: user?.id,
       documentIds: sessionDocumentIds,
+      socraticMode,
     };
 
     try {
@@ -421,6 +445,7 @@ const ChatArea = () => {
                 isStreaming={isStreaming}
                 isLoadingResponse={isLoadingResponse}
                 pipelineStep={pipelineStep}
+                socratic={socraticMode}
                 onEditMessage={handleEditMessage}
                 onCitationClick={handleCitationClick}
               />
@@ -439,6 +464,8 @@ const ChatArea = () => {
           hasDocuments={sessionDocumentIds.length > 0}
           isEditing={editingMessageId !== null}
           onCancelEdit={handleCancelEdit}
+          socraticMode={socraticMode}
+          onToggleSocratic={handleToggleSocratic}
         />
       </div>
 

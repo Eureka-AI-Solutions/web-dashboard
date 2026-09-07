@@ -247,7 +247,9 @@
 .citation-highlight,
 .citation-region {
     color: inherit;
-    scroll-margin: 40vh 0;
+    /* Breathing room above the passage when it is scrolled to. Only the top
+       matters: scrollIntoView aligns to the start of the highlight. */
+    scroll-margin-top: 18vh;
 }
 
 /* Both render inline so wrapped text highlights line by line, which reads much

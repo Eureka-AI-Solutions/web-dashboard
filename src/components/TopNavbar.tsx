@@ -19,6 +19,7 @@ import { motion } from "framer-motion";
 const navLinks = [
   { label: "Chat", path: "/chat" },
   { label: "Library", path: "/documents" },
+  { label: "Quizzes", path: "/quizzes" },
 ];
 
 const TopNavbar = () => {

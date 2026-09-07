@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import {
   Button,
+  Checkbox,
   message,
   Modal,
   Popconfirm,
@@ -8,6 +9,7 @@ import {
   Tooltip,
   Upload,
 } from "antd";
+import { GenerateQuizModal } from "../quiz/GenerateQuizModal";
 import {
   DeleteOutlined,
   EditOutlined,
@@ -17,6 +19,7 @@ import {
   UploadOutlined,
   SyncOutlined,
   FileOutlined,
+  ExperimentOutlined,
 } from "@ant-design/icons";
 import { motion } from "framer-motion";
 import { api } from "../../api/api";
@@ -109,6 +112,13 @@ const Documents = () => {
   const [editingDocumentId, setEditingDocumentId] = useState<string | null>(
     null,
   );
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [quizModalOpen, setQuizModalOpen] = useState(false);
+
+  const toggleSelected = (id: string) =>
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
 
   const handleStatusUpdate = useCallback(
     (update: { documentId: string; status: string; progress: number }) => {
@@ -145,6 +155,16 @@ const Documents = () => {
   useEffect(() => {
     loadDocuments();
   }, [loadDocuments]);
+
+  useEffect(() => {
+    const ready = new Set(
+      documents.filter((d) => d.status === "ready").map((d) => d.id),
+    );
+    setSelectedIds((prev) => {
+      const next = prev.filter((id) => ready.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [documents]);
 
   const uploadProps = {
     accept: ".pdf,.txt,.docx",
@@ -367,19 +387,34 @@ const Documents = () => {
           </p>
         </div>
 
-        <Upload {...uploadProps} disabled={uploading}>
-          <Button
-            type="primary"
-            icon={<UploadOutlined />}
-            loading={uploading}
-            style={{ borderRadius: "8px", fontWeight: 600 }}
-          >
-            <span className="hidden sm:inline">
-              {uploading ? "Uploading…" : "Upload files"}
-            </span>
-            <span className="sm:hidden">{uploading ? "…" : "Upload"}</span>
-          </Button>
-        </Upload>
+        <div className="flex items-center gap-2 shrink-0">
+          {selectedIds.length > 0 && (
+            <Button
+              icon={<ExperimentOutlined />}
+              data-testid="generate-quiz-btn"
+              onClick={() => setQuizModalOpen(true)}
+              style={{ borderRadius: "8px", fontWeight: 600 }}
+            >
+              <span className="hidden sm:inline">
+                Generate quiz ({selectedIds.length})
+              </span>
+              <span className="sm:hidden">Quiz ({selectedIds.length})</span>
+            </Button>
+          )}
+          <Upload {...uploadProps} disabled={uploading}>
+            <Button
+              type="primary"
+              icon={<UploadOutlined />}
+              loading={uploading}
+              style={{ borderRadius: "8px", fontWeight: 600 }}
+            >
+              <span className="hidden sm:inline">
+                {uploading ? "Uploading…" : "Upload files"}
+              </span>
+              <span className="sm:hidden">{uploading ? "…" : "Upload"}</span>
+            </Button>
+          </Upload>
+        </div>
       </div>
 
       {skeletonRows || skeletonCards ? (
@@ -429,7 +464,8 @@ const Documents = () => {
         <>
           {/* Desktop table, hidden on mobile */}
           <div className="hidden sm:block bg-[var(--color-surface)] rounded-xl border border-[var(--color-border)] overflow-hidden">
-            <div className="grid grid-cols-[1fr_140px_140px_140px_100px] px-5 py-[10px] border-b border-[var(--color-border)] text-[0.78rem] font-semibold text-[var(--color-text-secondary)] uppercase tracking-[0.04em]">
+            <div className="grid grid-cols-[32px_1fr_140px_140px_140px_100px] px-5 py-[10px] border-b border-[var(--color-border)] text-[0.78rem] font-semibold text-[var(--color-text-secondary)] uppercase tracking-[0.04em]">
+              <div />
               <div>Name</div>
               <div>Type</div>
               <div>Status</div>
@@ -443,8 +479,13 @@ const Documents = () => {
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.2, delay: index * 0.03 }}
-                className={`grid grid-cols-[1fr_140px_140px_140px_100px] px-5 py-[14px] items-center transition-colors duration-150 hover:bg-[var(--color-surface-elevated)] ${index < documents.length - 1 ? "border-b border-[var(--color-border)]" : ""}`}
+                className={`grid grid-cols-[32px_1fr_140px_140px_140px_100px] px-5 py-[14px] items-center transition-colors duration-150 hover:bg-[var(--color-surface-elevated)] ${index < documents.length - 1 ? "border-b border-[var(--color-border)]" : ""}`}
               >
+                <Checkbox
+                  checked={selectedIds.includes(doc.id)}
+                  disabled={doc.status !== "ready"}
+                  onChange={() => toggleSelected(doc.id)}
+                />
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-accent)] flex items-center justify-center text-white text-[15px] shrink-0">
                     {getFileIcon(doc)}
@@ -478,6 +519,12 @@ const Documents = () => {
                 className="bg-[var(--color-surface)] rounded-xl border border-[var(--color-border)] p-4"
               >
                 <div className="flex items-start gap-3 mb-3">
+                  <Checkbox
+                    className="mt-1"
+                    checked={selectedIds.includes(doc.id)}
+                    disabled={doc.status !== "ready"}
+                    onChange={() => toggleSelected(doc.id)}
+                  />
                   <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-accent)] flex items-center justify-center text-white text-[16px] shrink-0">
                     {getFileIcon(doc)}
                   </div>
@@ -532,6 +579,12 @@ const Documents = () => {
         open={editModalOpen}
         setOpen={setEditModalOpen}
         loadDocuments={loadDocuments}
+      />
+
+      <GenerateQuizModal
+        open={quizModalOpen}
+        documentIds={selectedIds}
+        onClose={() => setQuizModalOpen(false)}
       />
     </motion.div>
   );

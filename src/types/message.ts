@@ -51,6 +51,8 @@ export interface CreateMessageRequest {
   content: string;
   userId?: string;
   documentIds?: string[];
+  // Only honoured on the first message of a session (it creates the session).
+  socraticMode?: boolean;
 }
 
 export interface CreateMessageResponse {

@@ -13,7 +13,12 @@ import SyntaxHighlighter from "react-syntax-highlighter";
 import { atomOneDark } from "react-syntax-highlighter/dist/esm/styles/hljs";
 import { CitationList } from "./Citation.tsx";
 import { Tooltip, message as antdMessage } from "antd";
-import { CopyOutlined, CheckOutlined, EditOutlined } from "@ant-design/icons";
+import {
+  CopyOutlined,
+  CheckOutlined,
+  EditOutlined,
+  BulbFilled,
+} from "@ant-design/icons";
 import { TypingIndicator } from "../shared/TypingIndicator.tsx";
 import type { Document } from "../../types/document.ts";
 import { getFileIcon } from "../documents/utils.tsx";
@@ -23,9 +28,20 @@ interface MessageListProps {
   isStreaming?: boolean;
   isLoadingResponse?: boolean;
   pipelineStep?: string;
+  socratic?: boolean;
   onEditMessage?: (messageId: string, content: string) => void;
   onCitationClick?: (citation: SourceCitation) => void;
 }
+
+const SocraticBadge = () => (
+  <span
+    className="inline-flex items-center gap-1 px-1.5 py-0.5 mb-1.5 rounded-md text-[0.68rem] font-semibold bg-[rgba(var(--color-primary-rgb),0.1)] text-[var(--color-primary)]"
+    title="Answered in Socratic mode"
+  >
+    <BulbFilled style={{ fontSize: "10px" }} />
+    Socratic
+  </span>
+);
 
 const MessageActions: React.FC<{
   message: Message;
@@ -115,6 +131,7 @@ export const MessageList: React.FC<MessageListProps> = React.memo(
     isStreaming,
     isLoadingResponse,
     pipelineStep,
+    socratic,
     onEditMessage,
     onCitationClick,
   }) => {
@@ -159,8 +176,12 @@ export const MessageList: React.FC<MessageListProps> = React.memo(
                   />
                 </div>
               ) : (
-                <div className="flex gap-[10px] max-w-full relative">
+                <div
+                  className="flex gap-[10px] max-w-full relative"
+                  data-testid="assistant-message"
+                >
                   <div className="py-3 markdown-content relative flex-1 min-w-0">
+                    {socratic && <SocraticBadge />}
                     <div
                       onClick={(e) => {
                         // The markers are raw HTML injected into the markdown,

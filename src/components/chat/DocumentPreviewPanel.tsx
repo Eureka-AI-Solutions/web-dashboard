@@ -137,7 +137,9 @@ const PreviewContent = ({
     if (!passage || !markRef.current) return;
     // Wait for the text to commit before measuring.
     const id = requestAnimationFrame(() => {
-      markRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+      // Scroll to the start of the passage, not its middle: a tall summarised
+      // section would otherwise open mid-sentence.
+      markRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
     });
     return () => cancelAnimationFrame(id);
   }, [passage, rendered, highlight?.nonce]);
@@ -253,6 +255,7 @@ export const DocumentPreviewPanel = () => {
           exit={{ width: 0, opacity: 0 }}
           transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
           className="h-full shrink-0 flex flex-col border-l border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden z-[60]"
+          data-testid="preview-panel"
         >
           {/* Header */}
           <div className="flex items-center gap-[10px] px-4 py-3 border-b border-[var(--color-border)] shrink-0">
