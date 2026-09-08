@@ -342,7 +342,7 @@ const FileIndexAnimation = () => {
         style={{ opacity: 0, transformOrigin: "167px 90px" }}
       />
 
-      {/* ────────────────── Arrow 2 ────────────────── */}
+      {/* Arrow 2 */}
       <line
         className="anim-arrow2"
         x1="278"

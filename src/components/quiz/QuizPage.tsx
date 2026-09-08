@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, message } from "antd";
-import { ArrowLeftOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined, DownloadOutlined } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../../api/api.ts";
 import {
@@ -18,6 +18,8 @@ import { DocumentPreviewPanel } from "../chat/DocumentPreviewPanel.tsx";
 import { QuizGenerating } from "./QuizGenerating.tsx";
 import { QuizTake } from "./QuizTake.tsx";
 import { QuizReview } from "./QuizReview.tsx";
+import { ExportQuizModal } from "./ExportQuizModal.tsx";
+import { QuizAttemptsHistory } from "./QuizAttemptsHistory.tsx";
 
 type Phase = "loading" | "generating" | "take" | "review" | "failed";
 
@@ -32,6 +34,7 @@ const QuizPage = () => {
   const [attempts, setAttempts] = useState<QuizAttempt[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [docNames, setDocNames] = useState<Record<string, string>>({});
+  const [exportOpen, setExportOpen] = useState(false);
 
   const loadReady = useCallback(async () => {
     if (!id) return;
@@ -152,12 +155,7 @@ const QuizPage = () => {
       <div>
         {attempts.length > 0 && (
           <div className="max-w-3xl mx-auto px-4 sm:px-6 pt-4">
-            <div className="text-[0.8rem] text-[var(--color-text-secondary)] bg-[var(--color-surface-elevated)] border border-[var(--color-border)] rounded-lg px-3 py-2">
-              Taken {attempts.length}{" "}
-              {attempts.length === 1 ? "time" : "times"} · best{" "}
-              {Math.max(...attempts.map((a) => a.score))} /{" "}
-              {attempts[0].total}
-            </div>
+            <QuizAttemptsHistory attempts={attempts} />
           </div>
         )}
         <QuizTake quiz={quiz} submitting={submitting} onSubmit={handleSubmit} />
@@ -168,17 +166,34 @@ const QuizPage = () => {
   return (
     <div className="flex h-full relative">
       <div className="flex-1 min-w-0 overflow-y-auto">
-        <div className="px-4 sm:px-6 pt-4">
+        <div className="px-4 sm:px-6 pt-4 flex items-center justify-between gap-3">
           <button
             onClick={() => navigate("/quizzes")}
             className="flex items-center gap-1.5 bg-transparent border-0 cursor-pointer text-[var(--color-text-secondary)] text-[0.85rem] hover:text-[var(--color-text)]"
           >
             <ArrowLeftOutlined /> All quizzes
           </button>
+          {quiz?.status === "ready" && (
+            <Button
+              size="small"
+              icon={<DownloadOutlined />}
+              onClick={() => setExportOpen(true)}
+              style={{ borderRadius: "8px" }}
+            >
+              Export
+            </Button>
+          )}
         </div>
         {body()}
       </div>
       <DocumentPreviewPanel />
+      {id && (
+        <ExportQuizModal
+          open={exportOpen}
+          quizId={id}
+          onClose={() => setExportOpen(false)}
+        />
+      )}
     </div>
   );
 };

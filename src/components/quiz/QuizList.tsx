@@ -7,7 +7,27 @@ import { useNavigate } from "react-router-dom";
 import { deleteQuiz, listQuizzes } from "../../api/quizzes.ts";
 import type { QuizListItem } from "../../types/quiz.ts";
 import { QuizStatusBadge } from "./QuizStatusBadge.tsx";
+import { QuizDifficultyBadge } from "./QuizDifficultyBadge.tsx";
 import { LoadingFallback } from "../shared/LoadingFallback.tsx";
+import {
+  useQuizStatusStream,
+  type QuizStreamStatus,
+} from "../../hooks/useQuizStatusStream.ts";
+
+// Keep the number of open EventSources bounded; only the first few generating
+// rows get a live subscription. A list re-fetch on any `ready` is the catch-all.
+const GENERATING_SUB_CAP = 5;
+
+const RowStatusSubscription = ({
+  quizId,
+  onStatus,
+}: {
+  quizId: string;
+  onStatus: (id: string, status: QuizStreamStatus) => void;
+}) => {
+  useQuizStatusStream(quizId, true, (status) => onStatus(quizId, status));
+  return null;
+};
 
 const QuizList = () => {
   const navigate = useNavigate();
@@ -26,9 +46,32 @@ const QuizList = () => {
     }
   }, []);
 
+  const refresh = useCallback(async () => {
+    try {
+      setQuizzes(await listQuizzes());
+    } catch {
+      /* keep what we have */
+    }
+  }, []);
+
   useEffect(() => {
     load();
   }, [load]);
+
+  const handleStreamStatus = useCallback(
+    (id: string, status: QuizStreamStatus) => {
+      setQuizzes((prev) =>
+        prev.map((q) => (q.id === id ? { ...q, status } : q)),
+      );
+      if (status === "ready") refresh();
+    },
+    [refresh],
+  );
+
+  const liveIds = quizzes
+    .filter((q) => q.status === "generating")
+    .slice(0, GENERATING_SUB_CAP)
+    .map((q) => q.id);
 
   const handleDelete = async (id: string) => {
     try {
@@ -48,6 +91,14 @@ const QuizList = () => {
       animate={{ opacity: 1 }}
       className="py-6 sm:py-8 px-4 sm:px-10 h-full overflow-y-auto"
     >
+      {liveIds.map((gid) => (
+        <RowStatusSubscription
+          key={gid}
+          quizId={gid}
+          onStatus={handleStreamStatus}
+        />
+      ))}
+
       <div className="flex items-start justify-between mb-6 sm:mb-7 gap-3">
         <div>
           <h1 className="text-[1.3rem] sm:text-[1.6rem] font-bold text-[var(--color-text)] m-0 mb-1">
@@ -95,10 +146,12 @@ const QuizList = () => {
                   : ""
               }`}
             >
-              <div className="text-sm font-medium text-[var(--color-text)] truncate pr-3">
-                {q.title || "Untitled quiz"}
-                <span className="ml-2 text-[0.72rem] text-[var(--color-text-secondary)] uppercase">
-                  {q.difficulty}
+              <div className="flex items-center gap-2 min-w-0 pr-3">
+                <span className="text-sm font-medium text-[var(--color-text)] truncate">
+                  {q.title || "Untitled quiz"}
+                </span>
+                <span className="shrink-0">
+                  <QuizDifficultyBadge difficulty={q.difficulty} />
                 </span>
               </div>
               <div>

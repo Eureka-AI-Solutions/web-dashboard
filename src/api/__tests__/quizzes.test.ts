@@ -6,6 +6,8 @@ import {
   submitQuiz,
   getQuizAttempts,
   deleteQuiz,
+  downloadQuizPdf,
+  emailQuizPdf,
   buildReview,
   allAnswered,
 } from "../quizzes";
@@ -76,6 +78,84 @@ describe("quiz api client", () => {
     del.mockResolvedValue({});
     await deleteQuiz("q1");
     expect(del).toHaveBeenCalledWith("/v1/quizzes/q1");
+  });
+});
+
+describe("downloadQuizPdf", () => {
+  const createObjectURL = vi.fn(() => "blob:mock");
+  const revokeObjectURL = vi.fn();
+
+  beforeEach(() => {
+    createObjectURL.mockClear();
+    revokeObjectURL.mockClear();
+    globalThis.URL.createObjectURL =
+      createObjectURL as unknown as typeof URL.createObjectURL;
+    globalThis.URL.revokeObjectURL =
+      revokeObjectURL as unknown as typeof URL.revokeObjectURL;
+  });
+
+  it("requests a blob with the variant and triggers an object-URL download", async () => {
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => {});
+    get.mockResolvedValue({
+      data: new Blob(["%PDF"], { type: "application/pdf" }),
+      headers: { "content-disposition": 'attachment; filename="cells-key.pdf"' },
+    });
+
+    await downloadQuizPdf("q1", "key");
+
+    expect(get).toHaveBeenCalledWith("/v1/quizzes/q1/export", {
+      params: { variant: "key" },
+      responseType: "blob",
+    });
+    expect(createObjectURL).toHaveBeenCalled();
+    expect(click).toHaveBeenCalled();
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:mock");
+    click.mockRestore();
+  });
+
+  it("surfaces the server error string from a blob error body", async () => {
+    get.mockRejectedValue({
+      response: {
+        data: new Blob([JSON.stringify({ error: "quiz is not ready" })], {
+          type: "application/json",
+        }),
+      },
+    });
+
+    await expect(downloadQuizPdf("q1", "student")).rejects.toThrow(
+      "quiz is not ready",
+    );
+  });
+
+  it("falls back to a generic message when the blob is not JSON", async () => {
+    get.mockRejectedValue({
+      response: { data: new Blob(["boom"], { type: "text/plain" }) },
+    });
+
+    await expect(downloadQuizPdf("q1", "student")).rejects.toThrow(
+      "Download failed",
+    );
+  });
+});
+
+describe("emailQuizPdf", () => {
+  it("posts the variant, recipients and message", async () => {
+    post.mockResolvedValue({ data: { sent: 3 } });
+
+    const out = await emailQuizPdf("q1", {
+      variant: "both",
+      recipients: ["a@x.com"],
+      message: "hi",
+    });
+
+    expect(post).toHaveBeenCalledWith("/v1/quizzes/q1/export/email", {
+      variant: "both",
+      recipients: ["a@x.com"],
+      message: "hi",
+    });
+    expect(out).toEqual({ sent: 3 });
   });
 });
 

@@ -93,5 +93,15 @@ export interface QuizReviewItem {
   source: QuizResultSource;
 }
 
+export type QuizExportVariant = "student" | "key" | "both";
+
+export interface EmailQuizRequestPayload {
+  variant: QuizExportVariant;
+  recipients: string[];
+  message?: string;
+}
+
 export const QUIZ_MIN_QUESTIONS = 3;
 export const QUIZ_MAX_QUESTIONS = 20;
+export const QUIZ_EXPORT_MAX_RECIPIENTS = 40;
+export const QUIZ_EXPORT_MESSAGE_MAX = 2000;

@@ -70,7 +70,7 @@ const AnimatedProgress = ({ target }: { target: number }) => {
       const { display: cur, target: t } = ref.current;
 
       if (t > cur) {
-        // Real SSE value is ahead - catch up quickly
+        // Real SSE value is ahead; catch up quickly
         const step = Math.max(0.5, (t - cur) * 0.12);
         const next = Math.min(cur + step, t);
         ref.current.display = next;

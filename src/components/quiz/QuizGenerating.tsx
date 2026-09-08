@@ -1,11 +1,13 @@
-import { ThreeDots } from "react-loader-spinner";
+import QuizGeneratingAnimation from "./animations/QuizGeneratingAnimation.tsx";
 
 export const QuizGenerating = ({ title }: { title?: string }) => (
   <div
     data-testid="quiz-generating"
     className="flex flex-col items-center justify-center h-full gap-4 px-6 text-center"
   >
-    <ThreeDots height={40} width={40} color="var(--color-primary)" />
+    <div className="w-full max-w-xs">
+      <QuizGeneratingAnimation />
+    </div>
     <div className="text-[var(--color-text)] font-semibold">
       Generating {title ? `"${title}"` : "your quiz"}…
     </div>

@@ -522,6 +522,8 @@ const DocumentSearchAnimation = () => {
         style={{ opacity: 0 }}
       />
 
+      {/* Arrow 2 */}
+      {/* line: x=278 to 298, y=65; tip at x=304 */}
       <line
         className="anim-arrow2"
         x1="278"
