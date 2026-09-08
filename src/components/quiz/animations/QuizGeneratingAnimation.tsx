@@ -129,8 +129,10 @@ const QuizGeneratingAnimation = () => {
       "-=140",
     );
 
+    // Fade the whole scene out together before the loop resets. The arrow,
+    // dot and scan bar were never faded, so they used to snap out on restart.
     tl.add(
-      [doc, cards],
+      [doc, cards, arrow, dot, scan],
       { opacity: 0, duration: 360, ease: "inSine" },
       "+=1100",
     );

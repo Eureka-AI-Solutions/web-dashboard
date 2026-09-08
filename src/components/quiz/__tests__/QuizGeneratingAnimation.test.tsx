@@ -51,4 +51,32 @@ describe("QuizGeneratingAnimation", () => {
     render(<QuizGeneratingAnimation />);
     expect(createTimeline).not.toHaveBeenCalled();
   });
+
+  it("fades every animated group out before the loop resets", () => {
+    setReducedMotion(false);
+    const { container } = render(<QuizGeneratingAnimation />);
+    const tl = createTimeline.mock.results[0].value;
+
+    const fadeOutNodes = tl.add.mock.calls
+      .filter(([, props]: [unknown, { opacity?: unknown }]) => props?.opacity === 0)
+      .flatMap(([targets]: [unknown]) =>
+        (Array.isArray(targets) ? targets : [targets]).flatMap(
+          (nl: NodeList) => Array.from(nl),
+        ),
+      );
+
+    for (const selector of [
+      ".qg-doc",
+      ".qg-card",
+      ".qg-arrow",
+      ".qg-dot",
+      ".qg-scan",
+      ".qg-stem",
+      ".qg-bubble",
+      ".qg-correct",
+    ]) {
+      const node = container.querySelector(selector);
+      expect(fadeOutNodes).toContain(node);
+    }
+  });
 });
