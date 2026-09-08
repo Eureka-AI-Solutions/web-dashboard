@@ -1,9 +1,14 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
 import { ChatTextarea } from "../ChatTextarea";
+import { BUNDLED_ANSWER_CONTROLS } from "../../../types/answerControls";
 
+vi.mock("../../../api/answerControls.ts", () => ({
+  fetchAnswerControls: () => Promise.resolve(BUNDLED_ANSWER_CONTROLS),
+  __resetAnswerControlsCache: () => {},
+}));
 
 const baseProps = {
   input: "",
@@ -13,38 +18,73 @@ const baseProps = {
   isStreaming: false,
 };
 
-describe("ChatTextarea Socratic toggle", () => {
-  it("is not rendered without an onToggleSocratic handler", () => {
+const defaults = { retrievalFocus: "auto", answerStyle: "standard" };
+
+describe("ChatTextarea answer controls", () => {
+  it("renders neither control without an onAnswerControlsChange handler", () => {
     render(<ChatTextarea {...baseProps} />);
-    expect(screen.queryByRole("button", { name: /socratic/i })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /retrieval focus/i }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: /answer style/i })).toBeNull();
   });
 
-  it("reflects the off state via aria-pressed", () => {
+  it("renders both control triggers when wired", () => {
     render(
-      <ChatTextarea {...baseProps} socraticMode={false} onToggleSocratic={vi.fn()} />,
+      <ChatTextarea
+        {...baseProps}
+        answerControls={defaults}
+        onAnswerControlsChange={vi.fn()}
+      />,
     );
     expect(
-      screen.getByRole("button", { name: /socratic/i }),
-    ).toHaveAttribute("aria-pressed", "false");
+      screen.getByRole("button", { name: /retrieval focus/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /answer style/i }),
+    ).toBeInTheDocument();
   });
 
-  it("reflects the on state via aria-pressed", () => {
+  it("shows the current selection label on each trigger", () => {
     render(
-      <ChatTextarea {...baseProps} socraticMode onToggleSocratic={vi.fn()} />,
+      <ChatTextarea
+        {...baseProps}
+        answerControls={{ retrievalFocus: "pinpoint", answerStyle: "standard" }}
+        onAnswerControlsChange={vi.fn()}
+      />,
     );
     expect(
-      screen.getByRole("button", { name: /socratic/i }),
-    ).toHaveAttribute("aria-pressed", "true");
+      within(screen.getByRole("button", { name: /retrieval focus/i })).getByText(
+        "Pinpoint a fact",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("button", { name: /answer style/i })).getByText(
+        "Standard",
+      ),
+    ).toBeInTheDocument();
   });
 
-  it("requests the negation of the current mode on click", async () => {
-    const onToggleSocratic = vi.fn();
+  it("reports the new answer style when an option is picked", async () => {
+    const onAnswerControlsChange = vi.fn();
     render(
-      <ChatTextarea {...baseProps} socraticMode onToggleSocratic={onToggleSocratic} />,
+      <ChatTextarea
+        {...baseProps}
+        answerControls={defaults}
+        onAnswerControlsChange={onAnswerControlsChange}
+      />,
     );
 
-    await userEvent.click(screen.getByRole("button", { name: /socratic/i }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /answer style/i }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: /Brief/i }),
+    );
 
-    expect(onToggleSocratic).toHaveBeenCalledWith(false);
+    expect(onAnswerControlsChange).toHaveBeenCalledWith({
+      retrievalFocus: "auto",
+      answerStyle: "brief",
+    });
   });
 });

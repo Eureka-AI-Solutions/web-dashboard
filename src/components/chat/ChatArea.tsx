@@ -26,9 +26,10 @@ import { LoadingFallback } from "../shared/LoadingFallback.tsx";
 import {
   getDocCacheKey,
   NEW_SESSION_KEY,
-  readSocraticDefault,
-  writeSocraticDefault,
+  readAnswerControlsDefault,
+  writeAnswerControlsDefault,
 } from "../../utils/contants.ts";
+import type { AnswerControlsSelection } from "../../types/answerControls.ts";
 import { MobileTopNavbar } from "../MobileTopNavbar.tsx";
 import { MobileSidebar } from "./MobileSidebar.tsx";
 
@@ -45,7 +46,6 @@ const ChatArea = () => {
     fetchChatSessionHistory,
     setSessionDocumentIds,
     openCitationInPreview,
-    setSocraticMode,
   } = useChatSession();
   const { user, accessToken } = useAuth();
   const [messages, setMessages] = useState<Message[]>([]);
@@ -55,22 +55,18 @@ const ChatArea = () => {
   const [isLoadingResponse, setIsLoadingResponse] = useState(false);
   const [pipelineStep, setPipelineStep] = useState<string>("");
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
-  const [pendingSocratic, setPendingSocratic] = useState(readSocraticDefault);
+  // Per-message controls: seeded from the last selection, sent on every send,
+  // and re-persisted so the next new chat opens with the same choice.
+  const [answerControls, setAnswerControls] = useState<AnswerControlsSelection>(
+    readAnswerControlsDefault,
+  );
 
-  const socraticMode = activeChatSession
-    ? (activeChatSession.socraticMode ?? false)
-    : pendingSocratic;
-
-  const handleToggleSocratic = useCallback(
-    (next: boolean) => {
-      if (useChatSession.getState().activeChatSession) {
-        setSocraticMode(next);
-      } else {
-        setPendingSocratic(next);
-        writeSocraticDefault(next);
-      }
+  const handleAnswerControlsChange = useCallback(
+    (next: AnswerControlsSelection) => {
+      setAnswerControls(next);
+      writeAnswerControlsDefault(next);
     },
-    [setSocraticMode],
+    [],
   );
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<any>(null);
@@ -328,7 +324,8 @@ const ChatArea = () => {
       sessionId: activeChatSession?.id || "",
       userId: user?.id,
       documentIds: sessionDocumentIds,
-      socraticMode,
+      retrievalFocus: answerControls.retrievalFocus,
+      answerStyle: answerControls.answerStyle,
     };
 
     try {
@@ -445,7 +442,6 @@ const ChatArea = () => {
                 isStreaming={isStreaming}
                 isLoadingResponse={isLoadingResponse}
                 pipelineStep={pipelineStep}
-                socratic={socraticMode}
                 onEditMessage={handleEditMessage}
                 onCitationClick={handleCitationClick}
               />
@@ -464,8 +460,8 @@ const ChatArea = () => {
           hasDocuments={sessionDocumentIds.length > 0}
           isEditing={editingMessageId !== null}
           onCancelEdit={handleCancelEdit}
-          socraticMode={socraticMode}
-          onToggleSocratic={handleToggleSocratic}
+          answerControls={answerControls}
+          onAnswerControlsChange={handleAnswerControlsChange}
         />
       </div>
 

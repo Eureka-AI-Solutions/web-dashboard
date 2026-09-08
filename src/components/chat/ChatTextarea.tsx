@@ -1,15 +1,15 @@
 import React, { useState } from "react";
-import { Button, Tooltip } from "antd";
+import { Button } from "antd";
 import {
   SendOutlined,
   EditOutlined,
   CloseOutlined,
   PauseOutlined,
-  BulbOutlined,
-  BulbFilled,
 } from "@ant-design/icons";
 import TextArea from "antd/es/input/TextArea";
 import { AnimatePresence, motion } from "framer-motion";
+import { AnswerControls } from "./AnswerControls.tsx";
+import type { AnswerControlsSelection } from "../../types/answerControls.ts";
 
 interface ChatTextareaProps {
   input: string;
@@ -21,8 +21,8 @@ interface ChatTextareaProps {
   hasDocuments?: boolean;
   isEditing?: boolean;
   onCancelEdit?: () => void;
-  socraticMode?: boolean;
-  onToggleSocratic?: (next: boolean) => void;
+  answerControls?: AnswerControlsSelection;
+  onAnswerControlsChange?: (next: AnswerControlsSelection) => void;
 }
 
 export const ChatTextarea: React.FC<ChatTextareaProps> = ({
@@ -35,8 +35,8 @@ export const ChatTextarea: React.FC<ChatTextareaProps> = ({
   hasDocuments = false,
   isEditing = false,
   onCancelEdit,
-  socraticMode = false,
-  onToggleSocratic,
+  answerControls,
+  onAnswerControlsChange,
 }) => {
   const [isFocused, setIsFocused] = useState(false);
 
@@ -161,26 +161,12 @@ export const ChatTextarea: React.FC<ChatTextareaProps> = ({
             )}
           </div>
 
-          {onToggleSocratic && (
-            <div className="flex items-center gap-1 mt-2">
-              <Tooltip title="Socratic mode: the assistant guides you with questions instead of giving the answer outright">
-                <button
-                  type="button"
-                  data-testid="socratic-toggle"
-                  aria-label="Socratic mode"
-                  aria-pressed={socraticMode}
-                  onClick={() => onToggleSocratic(!socraticMode)}
-                  className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border cursor-pointer text-[0.75rem] font-medium transition-colors ${
-                    socraticMode
-                      ? "border-[var(--color-primary)] bg-[rgba(var(--color-primary-rgb),0.1)] text-[var(--color-primary)]"
-                      : "border-transparent bg-transparent text-[var(--color-text-secondary)] hover:text-[var(--color-text)]"
-                  }`}
-                >
-                  {socraticMode ? <BulbFilled /> : <BulbOutlined />}
-                  Socratic
-                </button>
-              </Tooltip>
-            </div>
+          {answerControls && onAnswerControlsChange && (
+            <AnswerControls
+              value={answerControls}
+              onChange={onAnswerControlsChange}
+              disabled={isStreaming}
+            />
           )}
         </div>
 

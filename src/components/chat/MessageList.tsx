@@ -22,26 +22,68 @@ import {
 import { TypingIndicator } from "../shared/TypingIndicator.tsx";
 import type { Document } from "../../types/document.ts";
 import { getFileIcon } from "../documents/utils.tsx";
+import { useAnswerControls } from "../../hooks/useAnswerControls.ts";
+import {
+  DEFAULT_ANSWER_STYLE,
+  DEFAULT_RETRIEVAL_FOCUS,
+  type AnswerControlOption,
+} from "../../types/answerControls.ts";
 
 interface MessageListProps {
   messages: Message[];
   isStreaming?: boolean;
   isLoadingResponse?: boolean;
   pipelineStep?: string;
-  socratic?: boolean;
   onEditMessage?: (messageId: string, content: string) => void;
   onCitationClick?: (citation: SourceCitation) => void;
 }
 
-const SocraticBadge = () => (
-  <span
-    className="inline-flex items-center gap-1 px-1.5 py-0.5 mb-1.5 rounded-md text-[0.68rem] font-semibold bg-[rgba(var(--color-primary-rgb),0.1)] text-[var(--color-primary)]"
-    title="Answered in Socratic mode"
-  >
-    <BulbFilled style={{ fontSize: "10px" }} />
-    Socratic
+const AnswerBadge: React.FC<{ text: string; icon?: React.ReactNode }> = ({
+  text,
+  icon,
+}) => (
+  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 mb-1.5 mr-1.5 rounded-md text-[0.68rem] font-semibold bg-[rgba(var(--color-primary-rgb),0.1)] text-[var(--color-primary)]">
+    {icon}
+    {text}
   </span>
 );
+
+const labelFor = (options: AnswerControlOption[], value: string): string =>
+  options.find((o) => o.value === value)?.label ?? value;
+
+// Badges come from the trace, not session state, which would mislabel old replies.
+const MessageBadges: React.FC<{ message: Message }> = ({ message }) => {
+  const controls = useAnswerControls();
+  const badges: React.ReactNode[] = [];
+
+  const focus = message.retrievalFocus;
+  if (focus && focus !== DEFAULT_RETRIEVAL_FOCUS) {
+    badges.push(
+      <AnswerBadge
+        key="focus"
+        text={labelFor(controls.retrievalFocus, focus)}
+      />,
+    );
+  }
+
+  const style = message.answerStyle;
+  if (style && style !== DEFAULT_ANSWER_STYLE) {
+    badges.push(
+      <AnswerBadge
+        key="style"
+        text={labelFor(controls.answerStyle, style)}
+        icon={
+          style === "socratic" ? (
+            <BulbFilled style={{ fontSize: "10px" }} />
+          ) : undefined
+        }
+      />,
+    );
+  }
+
+  if (badges.length === 0) return null;
+  return <div className="flex flex-wrap">{badges}</div>;
+};
 
 const MessageActions: React.FC<{
   message: Message;
@@ -131,7 +173,6 @@ export const MessageList: React.FC<MessageListProps> = React.memo(
     isStreaming,
     isLoadingResponse,
     pipelineStep,
-    socratic,
     onEditMessage,
     onCitationClick,
   }) => {
@@ -181,7 +222,7 @@ export const MessageList: React.FC<MessageListProps> = React.memo(
                   data-testid="assistant-message"
                 >
                   <div className="py-3 markdown-content relative flex-1 min-w-0">
-                    {socratic && <SocraticBadge />}
+                    <MessageBadges message={msg} />
                     <div
                       onClick={(e) => {
                         // The markers are raw HTML injected into the markdown,

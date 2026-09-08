@@ -43,6 +43,8 @@ export interface Message {
   sources?: SourceCitation[];
   metrics?: MessageMetrics;
   attachedDocuments?: Document[];
+  retrievalFocus?: string;
+  answerStyle?: string;
 }
 
 export interface CreateMessageRequest {
@@ -53,6 +55,8 @@ export interface CreateMessageRequest {
   documentIds?: string[];
   // Only honoured on the first message of a session (it creates the session).
   socraticMode?: boolean;
+  retrievalFocus?: string;
+  answerStyle?: string;
 }
 
 export interface CreateMessageResponse {
