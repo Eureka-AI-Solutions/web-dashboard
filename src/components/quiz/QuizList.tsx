@@ -8,7 +8,8 @@ import { deleteQuiz, listQuizzes } from "../../api/quizzes.ts";
 import type { QuizListItem } from "../../types/quiz.ts";
 import { QuizStatusBadge } from "./QuizStatusBadge.tsx";
 import { QuizDifficultyBadge } from "./QuizDifficultyBadge.tsx";
-import { LoadingFallback } from "../shared/LoadingFallback.tsx";
+import Skeleton from "../shared/Skeleton.tsx";
+import useSkeleton from "../../hooks/useSkeleton.ts";
 import {
   useQuizStatusStream,
   type QuizStreamStatus,
@@ -33,6 +34,7 @@ const QuizList = () => {
   const navigate = useNavigate();
   const [quizzes, setQuizzes] = useState<QuizListItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const skeletonRows = useSkeleton(loading, 4);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -83,8 +85,6 @@ const QuizList = () => {
     }
   };
 
-  if (loading) return <LoadingFallback />;
-
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -118,7 +118,18 @@ const QuizList = () => {
         </Button>
       </div>
 
-      {quizzes.length === 0 ? (
+      {skeletonRows ? (
+        <div className="bg-[var(--color-surface)] rounded-xl border border-[var(--color-border)] overflow-hidden">
+          {skeletonRows.map((i) => (
+            <div
+              key={i}
+              className="px-5 py-[14px] border-b border-[var(--color-border)] last:border-b-0"
+            >
+              <Skeleton.Line width="45%" height={14} />
+            </div>
+          ))}
+        </div>
+      ) : quizzes.length === 0 ? (
         <div className="bg-[var(--color-surface)] rounded-xl border border-[var(--color-border)] p-10 text-center text-[var(--color-text-secondary)]">
           No quizzes yet. Pick documents in the Library and choose "Generate
           quiz".

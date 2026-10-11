@@ -1,9 +1,15 @@
 import { Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../store/auth";
-import { useEffect } from "react";
+import { Suspense, useEffect, type ReactNode } from "react";
 import { api } from "../api/api";
-import { LoadingFallback } from "./shared/LoadingFallback";
 import TopNavbar from "./TopNavbar";
+
+const Shell = ({ children }: { children?: ReactNode }) => (
+    <div className="flex flex-col h-screen">
+        <TopNavbar />
+        <div className="flex-1 overflow-hidden">{children}</div>
+    </div>
+);
 
 const MainLayout = () => {
     const { user } = useAuth();
@@ -27,15 +33,16 @@ const MainLayout = () => {
         load();
     }, [user, navigate]);
 
-    if (!user) return <LoadingFallback />;
+    // Keep the shell mounted while the session is restored so the navbar does
+    // not jump in from a centered spinner; only the content area fills in.
+    if (!user) return <Shell />;
 
     return (
-        <div className="flex flex-col h-screen">
-            <TopNavbar />
-            <div className="flex-1 overflow-hidden">
+        <Shell>
+            <Suspense fallback={null}>
                 <Outlet />
-            </div>
-        </div>
+            </Suspense>
+        </Shell>
     );
 };
 

@@ -1,5 +1,6 @@
 import { Button, Form, Input, message } from "antd";
 import { LockOutlined } from "@ant-design/icons";
+import { ArrowLeft } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
@@ -97,7 +98,9 @@ const ResetPassword = () => {
                                 onClick={() => navigate("/login")}
                                 className="bg-transparent border-0 cursor-pointer text-[var(--color-text-secondary)] text-sm"
                             >
-                                ← Back to sign in
+                                <span className="inline-flex items-center gap-1.5">
+                                    <ArrowLeft size={15} /> Back to sign in
+                                </span>
                             </button>
                         </div>
                     </>
@@ -157,7 +160,9 @@ const ResetPassword = () => {
                                 onClick={() => navigate("/login")}
                                 className="bg-transparent border-0 cursor-pointer text-[var(--color-text-secondary)] text-sm hover:text-[var(--color-primary)] transition-colors duration-150"
                             >
-                                ← Back to sign in
+                                <span className="inline-flex items-center gap-1.5">
+                                    <ArrowLeft size={15} /> Back to sign in
+                                </span>
                             </button>
                         </div>
                     </>

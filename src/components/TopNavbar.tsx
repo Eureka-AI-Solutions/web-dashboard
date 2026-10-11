@@ -22,6 +22,8 @@ const navLinks = [
   { label: "Quizzes", path: "/quizzes" },
 ];
 
+const adminLink = { label: "Admin", path: "/admin" };
+
 const TopNavbar = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -96,7 +98,7 @@ const TopNavbar = () => {
       </button>
 
       <nav className="flex gap-1 shrink-0">
-        {navLinks.map(({ label, path }) => {
+        {(user?.role === "admin" ? [...navLinks, adminLink] : navLinks).map(({ label, path }) => {
           const active = isActive(path);
           return (
             <motion.button

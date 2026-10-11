@@ -27,6 +27,7 @@ import type { Document, DocumentStatus } from "../../types/document";
 import { BsFiletypeDocx } from "react-icons/bs";
 import moment from "moment";
 import { EditModal } from "./EditModal";
+import Sep from "../shared/Sep.tsx";
 import { formatFileType } from "./utils";
 import { useDocumentStatusStream } from "../../hooks/useDocumentStatusStream";
 import useSkeleton from "../../hooks/useSkeleton";
@@ -536,9 +537,7 @@ const Documents = () => {
                       <span className="text-[0.72rem] font-medium text-[var(--color-text-secondary)] uppercase">
                         {formatFileType(doc.ext)}
                       </span>
-                      <span className="text-[var(--color-text-secondary)] opacity-40">
-                        ·
-                      </span>
+                      <Sep />
                       <span className="text-[0.72rem] text-[var(--color-text-secondary)]">
                         {moment.utc(doc.createdAt).local().fromNow()}
                       </span>

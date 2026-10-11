@@ -13,6 +13,7 @@ import {
 import { AnimatePresence, motion } from "framer-motion";
 import { api } from "../../api/api.ts";
 import Skeleton from "../shared/Skeleton.tsx";
+import Sep from "../shared/Sep.tsx";
 import {
   useChatSession,
   type PreviewHighlight,
@@ -268,10 +269,17 @@ export const DocumentPreviewPanel = () => {
               </div>
               <div className="text-[0.7rem] text-[var(--color-text)] opacity-50 whitespace-nowrap overflow-hidden text-ellipsis">
                 <span className="uppercase">{activeDocumentInPreview.ext}</span>
-                {previewHighlight?.page ? ` · p. ${previewHighlight.page}` : ""}
-                {previewHighlight?.sectionPath
-                  ? ` · ${previewHighlight.sectionPath}`
-                  : ""}
+                {previewHighlight?.page ? (
+                  <>
+                    <Sep />p. {previewHighlight.page}
+                  </>
+                ) : null}
+                {previewHighlight?.sectionPath ? (
+                  <>
+                    <Sep />
+                    {previewHighlight.sectionPath}
+                  </>
+                ) : null}
               </div>
             </div>
             <div className="flex gap-1 shrink-0">

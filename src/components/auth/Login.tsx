@@ -7,6 +7,7 @@ import {
   FileTextOutlined,
 } from "@ant-design/icons";
 import { motion } from "framer-motion";
+import { ArrowRight } from "lucide-react";
 import { FaGoogle } from "react-icons/fa";
 import { useEffect, useState } from "react";
 import { api } from "../../api/api";
@@ -233,7 +234,9 @@ const Login = () => {
                 loading={isLoginLoading}
                 style={{ borderRadius: "10px", fontWeight: 600 }}
               >
-                Sign in →
+                <span className="inline-flex items-center justify-center gap-1.5">
+                  Sign in <ArrowRight size={16} />
+                </span>
               </Button>
             </Form.Item>
           </Form>

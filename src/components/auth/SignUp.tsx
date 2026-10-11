@@ -8,6 +8,7 @@ import {
   SafetyCertificateOutlined,
 } from "@ant-design/icons";
 import { motion, AnimatePresence } from "framer-motion";
+import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { api } from "../../api/api";
 import { httpStatuses } from "../../utils/httpStatuses";
@@ -202,8 +203,9 @@ const SignUp = () => {
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -2 }}
                       transition={{ duration: 0.2 }}
+                      className="inline-flex items-center justify-center gap-1.5"
                     >
-                      Create account →
+                      Create account <ArrowRight size={16} />
                     </motion.span>
                   ) : (
                     <motion.span

@@ -1,6 +1,7 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { Button, Form, Input, message } from "antd";
 import { MailOutlined } from "@ant-design/icons";
+import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { api } from "../../../api/api";
 import axios from "axios";
@@ -102,7 +103,9 @@ const ForgotPassword = () => {
                         onClick={() => navigate("/login")}
                         className="bg-transparent border-0 cursor-pointer text-[var(--color-text-secondary)] text-sm hover:text-[var(--color-primary)] transition-colors duration-150"
                     >
-                        ← Back to sign in
+                        <span className="inline-flex items-center gap-1.5">
+                            <ArrowLeft size={15} /> Back to sign in
+                        </span>
                     </button>
                 </div>
             </motion.div>

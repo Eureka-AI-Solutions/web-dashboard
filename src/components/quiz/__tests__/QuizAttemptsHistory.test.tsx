@@ -19,7 +19,9 @@ describe("QuizAttemptsHistory", () => {
   it("shows the aggregate and one row per attempt, newest first", () => {
     render(<QuizAttemptsHistory attempts={attempts} />);
 
-    expect(screen.getByText(/Taken 3 times · best 4 \/ 4/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Taken 3 times best 4 \/ 4/ }),
+    ).toBeInTheDocument();
 
     const rows = screen.getAllByTestId("quiz-attempt-row");
     expect(rows).toHaveLength(3);

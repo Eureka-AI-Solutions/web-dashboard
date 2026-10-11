@@ -14,6 +14,7 @@ const QuizList = lazy(() => import("./components/quiz/QuizList.tsx"));
 const QuizPage = lazy(() => import("./components/quiz/QuizPage.tsx"));
 const ChatArea = lazy(() => import("./components/chat/ChatArea.tsx"));
 const Profile = lazy(() => import("./components/Profile.tsx"));
+const AdminDashboard = lazy(() => import("./components/admin/AdminDashboard.tsx"));
 const MainLayout = lazy(() => import("./components/MainLayout.tsx"));
 const NotFound = lazy(() => import("./NotFound.tsx"));
 const RouteErrorBoundary = lazy(() => import("./components/shared/RouteErrorBoundary.tsx"));
@@ -38,6 +39,7 @@ const router = createBrowserRouter([
             {path: "quizzes", element: <QuizList/>, errorElement},
             {path: "quizzes/:id", element: <QuizPage/>, errorElement},
             {path: "profile", element: <Profile/>, errorElement},
+            {path: "admin", element: <AdminDashboard/>, errorElement},
         ]
     },
 

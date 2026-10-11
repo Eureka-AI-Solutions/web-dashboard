@@ -2,6 +2,7 @@ import { useState } from "react";
 import { DownOutlined, RightOutlined } from "@ant-design/icons";
 import moment from "moment";
 import type { QuizAttempt } from "../../types/quiz.ts";
+import Sep from "../shared/Sep.tsx";
 
 const PASS_PCT = 60;
 
@@ -25,8 +26,8 @@ export const QuizAttemptsHistory = ({
         className="w-full flex items-center justify-between gap-2 px-3 py-2 bg-transparent border-0 cursor-pointer text-[var(--color-text-secondary)]"
       >
         <span>
-          Taken {attempts.length} {attempts.length === 1 ? "time" : "times"} · best{" "}
-          {best} / {ordered[0].total}
+          Taken {attempts.length} {attempts.length === 1 ? "time" : "times"}{" "}
+          <Sep /> best {best} / {ordered[0].total}
         </span>
         {open ? <DownOutlined /> : <RightOutlined />}
       </button>

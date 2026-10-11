@@ -3,6 +3,7 @@ import { Button, Radio } from "antd";
 import { motion } from "framer-motion";
 import type { Quiz } from "../../types/quiz.ts";
 import { allAnswered } from "../../api/quizzes.ts";
+import Sep from "../shared/Sep.tsx";
 
 interface Props {
   quiz: Quiz;
@@ -32,7 +33,14 @@ export const QuizTake = ({ quiz, submitting, onSubmit }: Props) => {
         </h1>
         <p className="text-sm text-[var(--color-text-secondary)] m-0">
           {answered} / {questions.length} answered
-          {quiz.topic ? ` · ${quiz.topic}` : ""} · {quiz.difficulty}
+          {quiz.topic ? (
+            <>
+              <Sep />
+              {quiz.topic}
+            </>
+          ) : null}{" "}
+          <Sep />
+          {quiz.difficulty}
         </p>
       </div>
 
