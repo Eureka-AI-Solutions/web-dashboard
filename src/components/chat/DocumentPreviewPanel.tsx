@@ -180,7 +180,7 @@ const PreviewContent = ({
       : passage.method === "region"
         ? "Showing the section this source summarises."
         : passage.method !== "offsets"
-          ? "Passage located by text match — the highlight may be approximate."
+          ? "Passage located by text match - the highlight may be approximate."
           : "";
 
   const localStart = passage ? passage.start - rendered.offset : 0;

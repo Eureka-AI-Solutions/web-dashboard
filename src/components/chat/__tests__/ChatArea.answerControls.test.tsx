@@ -107,6 +107,26 @@ describe("ChatArea answer controls", () => {
       retrievalFocus: "auto",
       answerStyle: "standard",
     });
+    expect(lastMessageBody()).not.toHaveProperty("retrievalSettings");
+  });
+
+  it("sends only the retrieval settings moved off Default", async () => {
+    localStorage.setItem(
+      ANSWER_CONTROLS_DEFAULT_KEY,
+      JSON.stringify({
+        retrievalFocus: "auto",
+        answerStyle: "standard",
+        retrievalSettings: { candidates: 60, relevanceCheck: false },
+      }),
+    );
+    render(<ChatArea />);
+    await send("hello");
+
+    await waitFor(() => expect(lastMessageBody()).toBeDefined());
+    expect(lastMessageBody().retrievalSettings).toEqual({
+      candidates: 60,
+      relevanceCheck: false,
+    });
   });
 
   it("sends a non-default selection and persists it to localStorage", async () => {
@@ -144,5 +164,24 @@ describe("ChatArea answer controls", () => {
     await waitFor(() =>
       expect(lastMessageBody()).toMatchObject({ answerStyle: "brief" }),
     );
+  });
+
+  it("persists a moved advanced setting and sends it", async () => {
+    render(<ChatArea />);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /advanced retrieval/i }),
+    );
+    await userEvent.click(
+      await screen.findByRole("switch", { name: /re-rank/i }),
+    );
+    await send("q");
+
+    await waitFor(() => expect(lastMessageBody()).toBeDefined());
+    expect(lastMessageBody().retrievalSettings).toEqual({ rerank: false });
+    expect(
+      JSON.parse(localStorage.getItem(ANSWER_CONTROLS_DEFAULT_KEY) as string)
+        .retrievalSettings,
+    ).toEqual({ rerank: false });
   });
 });

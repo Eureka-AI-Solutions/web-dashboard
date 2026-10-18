@@ -11,6 +11,10 @@ import {
   SENDER_ASSISTANT,
   SENDER_USER,
 } from "../../types/message.ts";
+import {
+  pushPipelineStep,
+  type PipelineStep,
+} from "../../utils/pipelineSteps.ts";
 import type { AxiosResponse } from "axios";
 import { useAuth } from "../../store/auth.ts";
 import { useNavigate, useParams } from "react-router-dom";
@@ -29,9 +33,24 @@ import {
   readAnswerControlsDefault,
   writeAnswerControlsDefault,
 } from "../../utils/contants.ts";
-import type { AnswerControlsSelection } from "../../types/answerControls.ts";
+import {
+  hasRetrievalSettings,
+  type AnswerControlsSelection,
+} from "../../types/answerControls.ts";
 import { MobileTopNavbar } from "../MobileTopNavbar.tsx";
 import { MobileSidebar } from "./MobileSidebar.tsx";
+
+// An answer still being generated when the page was opened; the stream replays
+// its steps and chunks so a reload never loses the progress indicator.
+const fetchPendingMessageId = async (sessionId: string): Promise<string> => {
+  try {
+    const res = await api.get(`/v1/chat/${sessionId}/pending`);
+    const id = res?.data?.messageId;
+    return typeof id === "string" ? id : "";
+  } catch {
+    return "";
+  }
+};
 
 const ChatArea = () => {
   const navigate = useNavigate();
@@ -53,7 +72,7 @@ const ChatArea = () => {
   const [messagesLoading, setMessagesLoading] = useState(true);
   const [isStreaming, setIsStreaming] = useState(false);
   const [isLoadingResponse, setIsLoadingResponse] = useState(false);
-  const [pipelineStep, setPipelineStep] = useState<string>("");
+  const [pipelineSteps, setPipelineSteps] = useState<PipelineStep[]>([]);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   // Per-message controls: seeded from the last selection, sent on every send,
   // and re-persisted so the next new chat opens with the same choice.
@@ -121,6 +140,86 @@ const ChatArea = () => {
     }
   }, []);
 
+  const streamResponse = async (messageId: string, sessionId: string) => {
+    try {
+      setIsStreaming(true);
+
+      const event = new EventSource(
+        `${api.defaults.baseURL}/v1/chat/stream?message_id=${messageId}&session_id=${sessionId}&token=${accessToken}`,
+        { withCredentials: true },
+      );
+      eventSourceRef.current = event;
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `stream-${Date.now()}`,
+          content: "",
+          sender: SENDER_ASSISTANT,
+          sessionId,
+          createdAt: new Date().toISOString(),
+        },
+      ]);
+
+      event.addEventListener("connected", () => {
+        setIsStreaming(true);
+      });
+
+      event.addEventListener("step", (e) => {
+        setPipelineSteps((prev) => pushPipelineStep(prev, e.data, Date.now()));
+      });
+
+      let firstChunk = true;
+      event.addEventListener("message", (e) => {
+        if (firstChunk) {
+          setIsLoadingResponse(false);
+          setPipelineSteps([]);
+          firstChunk = false;
+        }
+        const chunk = JSON.parse(e.data);
+        addMessageStream(chunk);
+      });
+
+      event.addEventListener("done", async () => {
+        setIsStreaming(false);
+        setIsLoadingResponse(false);
+        setPipelineSteps([]);
+        eventSourceRef.current = null;
+        event.close();
+
+        // Reload messages to get citations after streaming completes
+        await loadMessages(sessionId);
+        setTimeout(() => inputRef.current?.focus?.(), 0);
+      });
+
+      event.addEventListener("error", (e: any) => {
+        console.error("Stream error event:", e);
+        setIsStreaming(false);
+        setIsLoadingResponse(false);
+        setPipelineSteps([]);
+        eventSourceRef.current = null;
+        const errorMsg = e?.data || "Something went wrong. Please try again.";
+        message.error(errorMsg);
+        event.close();
+        // Strip the empty optimistic assistant bubble locally
+        setMessages((prev) => {
+          const last = prev[prev.length - 1];
+          if (last && last.sender === SENDER_ASSISTANT && last.content === "") {
+            return prev.slice(0, -1);
+          }
+          return prev;
+        });
+      });
+    } catch (error) {
+      console.error("Error streaming response:", error);
+      setIsStreaming(false);
+      setIsLoadingResponse(false);
+      message.error("Failed to stream response.");
+    }
+  };
+
+  // The :chatId URL param is the single source of truth for the open chat;
+  // store and messages sync from it, never the other way round.
   useEffect(() => {
     if (!chatId) {
       loadedChatIdRef.current = null;
@@ -145,6 +244,11 @@ const ChatArea = () => {
         }
         await loadMessages(chatId);
         if (!cancelled) loadedChatIdRef.current = chatId;
+        const pendingId = await fetchPendingMessageId(chatId);
+        if (!cancelled && pendingId) {
+          setIsLoadingResponse(true);
+          void streamResponse(pendingId, chatId);
+        }
       } catch (error) {
         if (cancelled) return;
         console.error("Error opening chat:", error);
@@ -159,6 +263,7 @@ const ChatArea = () => {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatId, loadMessages, navigate, setActiveChatSession]);
 
   useEffect(() => {
@@ -206,84 +311,6 @@ const ChatArea = () => {
     fetchChatSessionHistory,
   ]);
 
-  const streamResponse = async (messageId: string, sessionId: string) => {
-    try {
-      setIsStreaming(true);
-
-      const event = new EventSource(
-        `${api.defaults.baseURL}/v1/chat/stream?message_id=${messageId}&session_id=${sessionId}&token=${accessToken}`,
-        { withCredentials: true },
-      );
-      eventSourceRef.current = event;
-
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `stream-${Date.now()}`,
-          content: "",
-          sender: SENDER_ASSISTANT,
-          sessionId,
-          createdAt: new Date().toISOString(),
-        },
-      ]);
-
-      event.addEventListener("connected", () => {
-        setIsStreaming(true);
-      });
-
-      event.addEventListener("step", (e) => {
-        setPipelineStep(e.data);
-      });
-
-      let firstChunk = true;
-      event.addEventListener("message", (e) => {
-        if (firstChunk) {
-          setIsLoadingResponse(false);
-          setPipelineStep("");
-          firstChunk = false;
-        }
-        const chunk = JSON.parse(e.data);
-        addMessageStream(chunk);
-      });
-
-      event.addEventListener("done", async () => {
-        setIsStreaming(false);
-        setIsLoadingResponse(false);
-        setPipelineStep("");
-        eventSourceRef.current = null;
-        event.close();
-
-        // Reload messages to get citations after streaming completes
-        await loadMessages(sessionId);
-        setTimeout(() => inputRef.current?.focus?.(), 0);
-      });
-
-      event.addEventListener("error", (e: any) => {
-        console.error("Stream error event:", e);
-        setIsStreaming(false);
-        setIsLoadingResponse(false);
-        setPipelineStep("");
-        eventSourceRef.current = null;
-        const errorMsg = e?.data || "Something went wrong. Please try again.";
-        message.error(errorMsg);
-        event.close();
-        // Strip the empty optimistic assistant bubble locally
-        setMessages((prev) => {
-          const last = prev[prev.length - 1];
-          if (last && last.sender === SENDER_ASSISTANT && last.content === "") {
-            return prev.slice(0, -1);
-          }
-          return prev;
-        });
-      });
-    } catch (error) {
-      console.error("Error streaming response:", error);
-      setIsStreaming(false);
-      setIsLoadingResponse(false);
-      message.error("Failed to stream response.");
-    }
-  };
-
   // eslint-disable-next-line react-hooks/preserve-manual-memoization
   const handleStopStreaming = useCallback(() => {
     if (eventSourceRef.current) {
@@ -292,6 +319,7 @@ const ChatArea = () => {
     }
     setIsStreaming(false);
     setIsLoadingResponse(false);
+    setPipelineSteps([]);
 
     // Reload to get whatever was saved so far
     if (activeChatSession?.id) {
@@ -326,6 +354,9 @@ const ChatArea = () => {
       documentIds: sessionDocumentIds,
       retrievalFocus: answerControls.retrievalFocus,
       answerStyle: answerControls.answerStyle,
+      ...(hasRetrievalSettings(answerControls.retrievalSettings) && {
+        retrievalSettings: answerControls.retrievalSettings,
+      }),
     };
 
     try {
@@ -441,7 +472,7 @@ const ChatArea = () => {
                 messages={messages}
                 isStreaming={isStreaming}
                 isLoadingResponse={isLoadingResponse}
-                pipelineStep={pipelineStep}
+                pipelineSteps={pipelineSteps}
                 onEditMessage={handleEditMessage}
                 onCitationClick={handleCitationClick}
               />

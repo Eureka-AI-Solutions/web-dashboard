@@ -5,6 +5,8 @@ export const getDocCacheKey = (id: string | undefined) =>
 import {
   DEFAULT_ANSWER_STYLE,
   DEFAULT_RETRIEVAL_FOCUS,
+  hasRetrievalSettings,
+  sanitizeRetrievalSettings,
   type AnswerControlsSelection,
 } from "../types/answerControls.ts";
 
@@ -21,6 +23,9 @@ export const readAnswerControlsDefault = (): AnswerControlsSelection => {
     const raw = localStorage.getItem(ANSWER_CONTROLS_DEFAULT_KEY);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw);
+    const retrievalSettings = sanitizeRetrievalSettings(
+      parsed?.retrievalSettings,
+    );
     return {
       retrievalFocus:
         typeof parsed?.retrievalFocus === "string"
@@ -30,6 +35,7 @@ export const readAnswerControlsDefault = (): AnswerControlsSelection => {
         typeof parsed?.answerStyle === "string"
           ? parsed.answerStyle
           : DEFAULT_ANSWER_STYLE,
+      ...(hasRetrievalSettings(retrievalSettings) && { retrievalSettings }),
     };
   } catch {
     return fallback;

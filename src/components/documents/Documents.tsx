@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback } from "react";
 import {
   Button,
   Checkbox,
@@ -23,13 +23,14 @@ import {
 } from "@ant-design/icons";
 import { motion } from "framer-motion";
 import { api } from "../../api/api";
-import type { Document, DocumentStatus } from "../../types/document";
+import { isUsable, type Document, type DocumentStatus } from "../../types/document";
 import { BsFiletypeDocx } from "react-icons/bs";
 import moment from "moment";
 import { EditModal } from "./EditModal";
 import Sep from "../shared/Sep.tsx";
 import { formatFileType } from "./utils";
 import { useDocumentStatusStream } from "../../hooks/useDocumentStatusStream";
+import { estimateProgress } from "../../utils/documentProgress";
 import useSkeleton from "../../hooks/useSkeleton";
 import Skeleton from "../shared/Skeleton";
 import { RotatingLines } from "react-loader-spinner";
@@ -40,6 +41,11 @@ const statusConfig: Record<
   { label: string; color: string; bg: string }
 > = {
   ready: { label: "Ready", color: "#16a34a", bg: "rgba(22, 163, 74, 0.1)" },
+  summarizing: {
+    label: "Ready, building summaries",
+    color: "#16a34a",
+    bg: "rgba(22, 163, 74, 0.1)",
+  },
   processing: {
     label: "Processing",
     color: "#2563eb",
@@ -58,32 +64,26 @@ const getFileIcon = (doc: Document) => {
 
 const { Dragger } = Upload;
 
-const AnimatedProgress = ({ target }: { target: number }) => {
-  const [display, setDisplay] = useState(target);
-  const ref = useRef({ display: target, target });
+const AnimatedProgress = ({
+  target,
+  updatedAt,
+}: {
+  target: number;
+  updatedAt?: string;
+}) => {
+  const [display, setDisplay] = useState(() =>
+    estimateProgress(target, updatedAt, Date.now()),
+  );
 
   useEffect(() => {
-    ref.current.target = target;
-  }, [target]);
-
-  useEffect(() => {
-    const id = setInterval(() => {
-      const { display: cur, target: t } = ref.current;
-
-      if (t > cur) {
-        // Real SSE value is ahead; catch up quickly
-        const step = Math.max(0.5, (t - cur) * 0.12);
-        const next = Math.min(cur + step, t);
-        ref.current.display = next;
-        setDisplay(next);
-      } else if (cur < 90) {
-        const next = cur + 0.04;
-        ref.current.display = next;
-        setDisplay(next);
-      }
-    }, 100);
+    const tick = () =>
+      setDisplay((prev) =>
+        Math.max(prev, estimateProgress(target, updatedAt, Date.now())),
+      );
+    tick();
+    const id = setInterval(tick, 500);
     return () => clearInterval(id);
-  }, []);
+  }, [target, updatedAt]);
 
   return (
     <Progress
@@ -130,6 +130,7 @@ const Documents = () => {
                 ...doc,
                 status: update.status as DocumentStatus,
                 progress: update.progress,
+                updatedAt: new Date().toISOString(),
               }
             : doc,
         ),
@@ -159,7 +160,7 @@ const Documents = () => {
 
   useEffect(() => {
     const ready = new Set(
-      documents.filter((d) => d.status === "ready").map((d) => d.id),
+      documents.filter((d) => isUsable(d.status)).map((d) => d.id),
     );
     setSelectedIds((prev) => {
       const next = prev.filter((id) => ready.has(id));
@@ -277,7 +278,7 @@ const Documents = () => {
 
   const renderDocumentStatus = (doc: Document) => {
     const status = statusConfig[doc.status] ?? statusConfig.pending;
-    if (doc.status === "processing") {
+    if (doc.status === "processing" || doc.status === "summarizing") {
       return (
         <div>
           <div
@@ -297,7 +298,7 @@ const Documents = () => {
             />
             {status.label}
           </div>
-          <AnimatedProgress target={doc.progress} />
+          <AnimatedProgress target={doc.progress} updatedAt={doc.updatedAt} />
         </div>
       );
     }
@@ -410,9 +411,9 @@ const Documents = () => {
               style={{ borderRadius: "8px", fontWeight: 600 }}
             >
               <span className="hidden sm:inline">
-                {uploading ? "Uploading…" : "Upload files"}
+                {uploading ? "Uploading..." : "Upload files"}
               </span>
-              <span className="sm:hidden">{uploading ? "…" : "Upload"}</span>
+              <span className="sm:hidden">{uploading ? "..." : "Upload"}</span>
             </Button>
           </Upload>
         </div>
@@ -484,7 +485,7 @@ const Documents = () => {
               >
                 <Checkbox
                   checked={selectedIds.includes(doc.id)}
-                  disabled={doc.status !== "ready"}
+                  disabled={!isUsable(doc.status)}
                   onChange={() => toggleSelected(doc.id)}
                 />
                 <div className="flex items-center gap-3 min-w-0">
@@ -523,7 +524,7 @@ const Documents = () => {
                   <Checkbox
                     className="mt-1"
                     checked={selectedIds.includes(doc.id)}
-                    disabled={doc.status !== "ready"}
+                    disabled={!isUsable(doc.status)}
                     onChange={() => toggleSelected(doc.id)}
                   />
                   <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[var(--color-primary)] to-[var(--color-accent)] flex items-center justify-center text-white text-[16px] shrink-0">

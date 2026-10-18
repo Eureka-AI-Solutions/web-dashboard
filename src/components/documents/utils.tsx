@@ -47,6 +47,13 @@ export const getStatusInfo = (status: DocumentStatus) => {
         label: "Ready",
         selectable: true,
       };
+    case "summarizing":
+      return {
+        icon: <LoadingOutlined spin />,
+        color: "#22c55e",
+        label: "Ready, building summaries",
+        selectable: true,
+      };
     case "processing":
       return {
         icon: <LoadingOutlined spin />,

@@ -132,7 +132,7 @@ const UserRow = ({
                 value={
                   detail.lastActiveAt
                     ? moment(detail.lastActiveAt).fromNow()
-                    : "—"
+                    : "-"
                 }
               />
               <Detail

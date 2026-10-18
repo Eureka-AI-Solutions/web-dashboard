@@ -9,11 +9,11 @@ export const QuizGenerating = ({ title }: { title?: string }) => (
       <QuizGeneratingAnimation />
     </div>
     <div className="text-[var(--color-text)] font-semibold">
-      Generating {title ? `"${title}"` : "your quiz"}…
+      Generating {title ? `"${title}"` : "your quiz"}...
     </div>
     <div className="text-sm text-[var(--color-text-secondary)] max-w-sm">
       We're reading across your documents and writing questions. This usually
-      takes under a minute — the page updates automatically.
+      takes under a minute - the page updates automatically.
     </div>
   </div>
 );

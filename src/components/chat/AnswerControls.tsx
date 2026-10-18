@@ -6,10 +6,12 @@ import {
   DownOutlined,
   ReadOutlined,
 } from "@ant-design/icons";
+import { AdvancedRetrieval } from "./AdvancedRetrieval.tsx";
 import { useAnswerControls } from "../../hooks/useAnswerControls.ts";
 import {
   DEFAULT_ANSWER_STYLE,
   DEFAULT_RETRIEVAL_FOCUS,
+  hasRetrievalSettings,
   type AnswerControlOption,
   type AnswerControlsSelection,
 } from "../../types/answerControls.ts";
@@ -144,6 +146,19 @@ export const AnswerControls: React.FC<AnswerControlsProps> = ({
         defaultValue={DEFAULT_ANSWER_STYLE}
         onChange={(answerStyle) => onChange({ ...value, answerStyle })}
         disabled={disabled}
+      />
+      <AdvancedRetrieval
+        value={value.retrievalSettings}
+        bounds={controls.bounds}
+        models={controls.generationModels}
+        disabled={disabled}
+        onChange={(next) => {
+          onChange({
+            retrievalFocus: value.retrievalFocus,
+            answerStyle: value.answerStyle,
+            ...(hasRetrievalSettings(next) && { retrievalSettings: next }),
+          });
+        }}
       />
     </div>
   );

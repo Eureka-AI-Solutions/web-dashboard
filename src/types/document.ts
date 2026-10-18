@@ -1,4 +1,12 @@
-export type DocumentStatus = "pending" | "processing" | "ready" | "failed";
+export type DocumentStatus =
+  | "pending"
+  | "processing"
+  | "summarizing"
+  | "ready"
+  | "failed";
+
+export const isUsable = (status: DocumentStatus): boolean =>
+  status === "ready" || status === "summarizing";
 
 export interface Document {
   id: string;

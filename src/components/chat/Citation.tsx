@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import {
   FilePdfOutlined,
   FileWordOutlined,
@@ -30,7 +30,9 @@ const getFileIcon = (name: string) => {
 };
 
 const truncateName = (name: string, max = 24) =>
-  name.length > max ? name.slice(0, max).trimEnd() + "…" : name;
+  name.length > max ? name.slice(0, max).trimEnd() + "..." : name;
+
+const COLLAPSED_SOURCES = 12;
 
 export const CitationList: React.FC<CitationListProps> = ({
   sources,
@@ -51,6 +53,10 @@ export const CitationList: React.FC<CitationListProps> = ({
       });
   }, [sources]);
 
+  const [expanded, setExpanded] = useState(false);
+  const visible = expanded ? passages : passages.slice(0, COLLAPSED_SOURCES);
+  const hidden = passages.length - visible.length;
+
   if (passages.length === 0) return null;
 
   return (
@@ -60,14 +66,14 @@ export const CitationList: React.FC<CitationListProps> = ({
       transition={{ duration: 0.2, delay: 0.1 }}
       className="flex flex-wrap gap-1.5 mt-3"
     >
-      {passages.map(({ source, label }) => (
+      {visible.map(({ source, label }) => (
         <Tooltip
           key={source.id || `${source.documentId}-${label}`}
           title={
             <span className="text-[0.75rem]">
-              {source.sectionPath ? `${source.sectionPath} — ` : ""}
+              {source.sectionPath ? `${source.sectionPath} - ` : ""}
               {source.chunkContent.slice(0, 220)}
-              {source.chunkContent.length > 220 ? "…" : ""}
+              {source.chunkContent.length > 220 ? "..." : ""}
             </span>
           }
           styles={{ root: { maxWidth: 360 } }}
@@ -97,6 +103,15 @@ export const CitationList: React.FC<CitationListProps> = ({
           </button>
         </Tooltip>
       ))}
+      {(hidden > 0 || expanded) && (
+        <button
+          type="button"
+          onClick={() => setExpanded((e) => !e)}
+          className="inline-flex items-center px-[9px] py-[3px] rounded-[20px] border border-dashed border-[var(--color-border)] bg-transparent text-[var(--color-text-secondary)] text-[0.75rem] font-medium cursor-pointer hover:text-[var(--color-primary)] hover:border-[var(--color-primary)]"
+        >
+          {expanded ? "Show fewer" : `Show all ${passages.length} sources`}
+        </button>
+      )}
     </motion.div>
   );
 };

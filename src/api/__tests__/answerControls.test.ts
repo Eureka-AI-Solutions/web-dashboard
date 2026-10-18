@@ -39,4 +39,15 @@ describe("fetchAnswerControls", () => {
 
     expect(await fetchAnswerControls()).toEqual(BUNDLED_ANSWER_CONTROLS);
   });
+
+  it("keeps the server bounds when present", async () => {
+    const bounds = {
+      candidates: { min: 6, max: 100 },
+      topN: { min: 3, max: 12 },
+      temperature: { min: 0, max: 1 },
+    };
+    get.mockResolvedValue({ data: { ...server, bounds } });
+
+    expect((await fetchAnswerControls()).bounds).toEqual(bounds);
+  });
 });

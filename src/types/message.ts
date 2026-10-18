@@ -1,5 +1,6 @@
 import type { ChatSession } from "./chat.ts";
 import type { Document } from "./document.ts";
+import type { RetrievalSettings } from "./answerControls.ts";
 
 export const SENDER_USER = "user";
 export const SENDER_ASSISTANT = "assistant";
@@ -33,6 +34,77 @@ export interface MessageMetrics {
   cacheHit: boolean;
 }
 
+export type CragVerdict = "correct" | "ambiguous" | "incorrect";
+
+export interface TraceStep {
+  strategy?: string;
+  query?: string;
+  depth?: string;
+  candidates?: number | null;
+  kept?: number | null;
+  crag?: { verdict?: CragVerdict | string; confidence?: number | null } | null;
+  ms?: number | null;
+  queries?: string[];
+  coverage?: TraceCoverage[];
+}
+
+export interface TraceBatchItem {
+  question?: string;
+  route?: string;
+  strategy?: string;
+  kept?: number | null;
+  crag?: { verdict?: CragVerdict | string; confidence?: number | null } | null;
+  abstained?: boolean;
+  queries?: string[];
+  ms?: number | null;
+}
+
+export interface TraceCoverage {
+  id?: string;
+  name?: string;
+  overview?: boolean;
+  sections?: number;
+  chunks?: number;
+}
+
+export interface TraceCall {
+  preset?: string;
+  model?: string;
+  input_tokens?: number | null;
+  output_tokens?: number | null;
+}
+
+export interface TraceSettings {
+  retrieval_focus?: string;
+  answer_style?: string;
+  candidates?: number | null;
+  top_n?: number | null;
+  rerank?: boolean | null;
+  relevance_check?: boolean | null;
+  temperature?: number | null;
+  generation_model?: string | null;
+}
+
+export interface AnswerTrace {
+  v?: number;
+  route?: string;
+  strategy_pinned_by?: string;
+  standalone_question?: string;
+  settings?: TraceSettings;
+  steps?: TraceStep[];
+  batch?: TraceBatchItem[];
+  abstained?: boolean;
+  sources_in_prompt?: number;
+  meter?: {
+    ttft_ms?: number | null;
+    total_ms?: number | null;
+    stages_ms?: Record<string, number | null>;
+    calls?: TraceCall[];
+    cost_usd?: number | null;
+  };
+  models?: Record<string, string | null>;
+}
+
 export interface Message {
   id: string;
   sessionId: string;
@@ -45,6 +117,8 @@ export interface Message {
   attachedDocuments?: Document[];
   retrievalFocus?: string;
   answerStyle?: string;
+  retrievalSettings?: RetrievalSettings;
+  trace?: AnswerTrace;
 }
 
 export interface CreateMessageRequest {
@@ -57,6 +131,7 @@ export interface CreateMessageRequest {
   socraticMode?: boolean;
   retrievalFocus?: string;
   answerStyle?: string;
+  retrievalSettings?: RetrievalSettings;
 }
 
 export interface CreateMessageResponse {

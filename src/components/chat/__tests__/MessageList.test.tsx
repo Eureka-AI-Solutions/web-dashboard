@@ -29,6 +29,39 @@ describe("MessageList answer-control badges", () => {
     expect(screen.getByText("Socratic")).toBeInTheDocument();
   });
 
+  it("reads the badges from trace.settings on assistant rows", () => {
+    render(
+      <MessageList
+        messages={[
+          assistant({
+            retrievalFocus: undefined,
+            answerStyle: undefined,
+            trace: {
+              v: 1,
+              settings: { retrieval_focus: "exact", answer_style: "exam" },
+            },
+          }),
+        ]}
+      />,
+    );
+    expect(screen.getByText("Exact terms + meaning")).toBeInTheDocument();
+    expect(screen.getByText("Exam prep")).toBeInTheDocument();
+  });
+
+  it("prefers trace.settings over the stored message fields", () => {
+    render(
+      <MessageList
+        messages={[
+          assistant({
+            retrievalFocus: "compare",
+            trace: { v: 1, settings: { retrieval_focus: "auto" } },
+          }),
+        ]}
+      />,
+    );
+    expect(screen.queryByText("Compare & connect")).toBeNull();
+  });
+
   it("shows no badge for a default assistant message", () => {
     render(<MessageList messages={[assistant()]} />);
     expect(screen.queryByText("Pinpoint a fact")).toBeNull();

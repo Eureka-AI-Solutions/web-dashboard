@@ -26,6 +26,18 @@
     --skeleton-base: #1e2028;
     --skeleton-highlight: #2a2d3a;
 
+    --stage-rewrite: #9085e9;
+    --stage-route: #3987e5;
+    --stage-retrieve: #199e70;
+    --stage-rerank: #17805b;
+    --stage-grade: #c98500;
+    --stage-generate: #d55181;
+    --stage-other: #6b7280;
+    --status-good: #0ca30c;
+    --status-warn: #fab219;
+    --status-crit: #d03b3b;
+    --status-muted: #6b7280;
+
     color-scheme: dark;
 }
 
@@ -51,6 +63,16 @@
 
     --skeleton-base: #e8eaf2;
     --skeleton-highlight: #f2f3f8;
+
+    --stage-rewrite: #6250d6;
+    --stage-route: #2a78d6;
+    --stage-retrieve: #1baf7a;
+    --stage-rerank: #148a60;
+    --stage-grade: #b87800;
+    --stage-generate: #d6477a;
+    --status-good: #0b8a0b;
+    --status-warn: #b87800;
+    --status-crit: #c42f2f;
 
     color-scheme: light;
 }

@@ -48,4 +48,30 @@ describe("answer controls default persistence", () => {
       answerStyle: "deep",
     });
   });
+
+  it("round-trips sparse retrieval settings", () => {
+    const value = {
+      retrievalFocus: "exact",
+      answerStyle: "standard",
+      retrievalSettings: { candidates: 60, relevanceCheck: false },
+    };
+    writeAnswerControlsDefault(value);
+    expect(readAnswerControlsDefault()).toEqual(value);
+  });
+
+  it("drops invalid stored retrieval settings", () => {
+    localStorage.setItem(
+      ANSWER_CONTROLS_DEFAULT_KEY,
+      JSON.stringify({
+        retrievalFocus: "auto",
+        answerStyle: "standard",
+        retrievalSettings: { candidates: 5000, topN: 4, rerank: "no" },
+      }),
+    );
+    expect(readAnswerControlsDefault()).toEqual({
+      retrievalFocus: "auto",
+      answerStyle: "standard",
+      retrievalSettings: { topN: 4 },
+    });
+  });
 });

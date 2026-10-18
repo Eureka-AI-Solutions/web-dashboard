@@ -12,6 +12,8 @@ import remarkGfm from "remark-gfm";
 import SyntaxHighlighter from "react-syntax-highlighter";
 import { atomOneDark } from "react-syntax-highlighter/dist/esm/styles/hljs";
 import { CitationList } from "./Citation.tsx";
+import { AnswerInspector } from "./AnswerInspector.tsx";
+import { hasTrace } from "../../utils/traceSummary.ts";
 import { Tooltip, message as antdMessage } from "antd";
 import {
   CopyOutlined,
@@ -20,6 +22,7 @@ import {
   BulbFilled,
 } from "@ant-design/icons";
 import { TypingIndicator } from "../shared/TypingIndicator.tsx";
+import type { PipelineStep } from "../../utils/pipelineSteps.ts";
 import type { Document } from "../../types/document.ts";
 import { getFileIcon } from "../documents/utils.tsx";
 import { useAnswerControls } from "../../hooks/useAnswerControls.ts";
@@ -33,7 +36,7 @@ interface MessageListProps {
   messages: Message[];
   isStreaming?: boolean;
   isLoadingResponse?: boolean;
-  pipelineStep?: string;
+  pipelineSteps?: PipelineStep[];
   onEditMessage?: (messageId: string, content: string) => void;
   onCitationClick?: (citation: SourceCitation) => void;
 }
@@ -56,7 +59,8 @@ const MessageBadges: React.FC<{ message: Message }> = ({ message }) => {
   const controls = useAnswerControls();
   const badges: React.ReactNode[] = [];
 
-  const focus = message.retrievalFocus;
+  const focus =
+    message.trace?.settings?.retrieval_focus ?? message.retrievalFocus;
   if (focus && focus !== DEFAULT_RETRIEVAL_FOCUS) {
     badges.push(
       <AnswerBadge
@@ -66,7 +70,7 @@ const MessageBadges: React.FC<{ message: Message }> = ({ message }) => {
     );
   }
 
-  const style = message.answerStyle;
+  const style = message.trace?.settings?.answer_style ?? message.answerStyle;
   if (style && style !== DEFAULT_ANSWER_STYLE) {
     badges.push(
       <AnswerBadge
@@ -172,7 +176,7 @@ export const MessageList: React.FC<MessageListProps> = React.memo(
     messages,
     isStreaming,
     isLoadingResponse,
-    pipelineStep,
+    pipelineSteps,
     onEditMessage,
     onCitationClick,
   }) => {
@@ -309,6 +313,9 @@ export const MessageList: React.FC<MessageListProps> = React.memo(
                           onCitationClick={onCitationClick}
                         />
                       )}
+                    {!isLastAssistant && hasTrace(msg.trace) && (
+                      <AnswerInspector trace={msg.trace} />
+                    )}
                     <MessageActions
                       message={msg}
                       visible={hoveredId === msg.id && !isLastAssistant}
@@ -320,7 +327,7 @@ export const MessageList: React.FC<MessageListProps> = React.memo(
             </motion.div>
           );
         })}
-        {isLoadingResponse && <TypingIndicator step={pipelineStep} />}
+        {isLoadingResponse && <TypingIndicator steps={pipelineSteps} />}
       </>
     );
   },

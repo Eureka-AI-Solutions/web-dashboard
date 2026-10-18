@@ -133,7 +133,7 @@ const TopNavbar = () => {
           >
             <UploadOutlined style={{ fontSize: "14px" }} />
             <span className="hidden sm:inline">
-              {uploading ? "Uploading…" : "Upload"}
+              {uploading ? "Uploading..." : "Upload"}
             </span>
           </button>
         </Upload>
