@@ -140,9 +140,32 @@ const ChatArea = () => {
     }
   }, []);
 
-  const streamResponse = async (messageId: string, sessionId: string) => {
+  const closeStream = () => {
+    eventSourceRef.current?.close();
+    eventSourceRef.current = null;
+  };
+
+  // Drops the client side of a stream without stopping the answer: the server
+  // keeps generating and replays it to the next subscriber.
+  const detachStream = () => {
+    closeStream();
+    setIsStreaming(false);
+    setIsLoadingResponse(false);
+    setPipelineSteps([]);
+  };
+
+  const streamResponse = async (
+    messageId: string,
+    sessionId: string,
+    resume = false,
+  ) => {
     try {
+      closeStream();
+      setPipelineSteps([]);
       setIsStreaming(true);
+      // Steps replayed on a reopened stream arrive in one burst; they are shown
+      // without a clock until the server says the replay is over.
+      let replaying = resume;
 
       const event = new EventSource(
         `${api.defaults.baseURL}/v1/chat/stream?message_id=${messageId}&session_id=${sessionId}&token=${accessToken}`,
@@ -165,12 +188,19 @@ const ChatArea = () => {
         setIsStreaming(true);
       });
 
+      event.addEventListener("replayed", () => {
+        replaying = false;
+      });
+
       event.addEventListener("step", (e) => {
-        setPipelineSteps((prev) => pushPipelineStep(prev, e.data, Date.now()));
+        setPipelineSteps((prev) =>
+          pushPipelineStep(prev, e.data, Date.now(), replaying),
+        );
       });
 
       let firstChunk = true;
       event.addEventListener("message", (e) => {
+        replaying = false;
         if (firstChunk) {
           setIsLoadingResponse(false);
           setPipelineSteps([]);
@@ -223,6 +253,7 @@ const ChatArea = () => {
   useEffect(() => {
     if (!chatId) {
       loadedChatIdRef.current = null;
+      detachStream();
       setActiveChatSession(null);
       setMessages([]);
       setMessagesLoading(false);
@@ -230,6 +261,9 @@ const ChatArea = () => {
     }
 
     if (loadedChatIdRef.current === chatId) return;
+
+    // Leaving a chat mid-answer: its stream and progress must not follow us.
+    detachStream();
 
     let cancelled = false;
     setMessagesLoading(true);
@@ -247,7 +281,7 @@ const ChatArea = () => {
         const pendingId = await fetchPendingMessageId(chatId);
         if (!cancelled && pendingId) {
           setIsLoadingResponse(true);
-          void streamResponse(pendingId, chatId);
+          void streamResponse(pendingId, chatId, true);
         }
       } catch (error) {
         if (cancelled) return;

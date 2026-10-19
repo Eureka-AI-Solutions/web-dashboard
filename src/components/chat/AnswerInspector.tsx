@@ -6,12 +6,14 @@ import type { AnswerTrace, TraceStep } from "../../types/message.ts";
 import {
   batchVerdicts,
   buildTimeline,
+  costSourceNote,
   finalVerdict,
   fmtCost,
   fmtMs,
   fmtTokens,
   headerLine,
   llmCalls,
+  modelsLine,
   routeLabel,
   settingsSummary,
   strategyLabel,
@@ -27,46 +29,31 @@ const VERDICT_COLOR: Record<Verdict, string> = {
   "not checked": "var(--status-muted)",
 };
 
-const Tile: React.FC<{
+const Fact: React.FC<{
   label: string;
   value: React.ReactNode;
-  sub?: React.ReactNode;
   color?: string;
-  wide?: boolean;
-}> = ({ label, value, sub, color, wide }) => (
+}> = ({ label, value, color }) => (
   <div
-    className={`rounded-[10px] border border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-2.5 py-2 min-w-0 ${
-      wide ? "col-span-full" : ""
-    }`}
+    className="flex items-baseline gap-1.5 text-[0.78rem]"
+    data-testid="fact"
   >
-    <div className="text-[0.65rem] uppercase tracking-wide text-[var(--color-text-secondary)]">
-      {label}
-    </div>
-    <div
-      className={`font-semibold break-words ${wide ? "text-[0.8rem] font-medium" : "text-[0.95rem]"}`}
-      style={color ? { color } : undefined}
-    >
+    <span className="text-[var(--color-text-secondary)]">{label}</span>
+    <span className="font-semibold" style={color ? { color } : undefined}>
       {value}
-    </div>
-    {sub && (
-      <div className="text-[0.7rem] text-[var(--color-text-secondary)] break-words">
-        {sub}
-      </div>
-    )}
+    </span>
   </div>
 );
 
-const SectionTitle: React.FC<{ title: string; hint?: string }> = ({
-  title,
-  hint,
-}) => (
-  <div className="mt-4 mb-2 flex flex-wrap items-baseline gap-x-2">
+const Muted: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div className="text-[0.72rem] text-[var(--color-text-secondary)]">
+    {children}
+  </div>
+);
+
+const SectionTitle: React.FC<{ title: string }> = ({ title }) => (
+  <div className="mt-4 mb-2">
     <h4 className="m-0 text-[0.78rem] font-semibold">{title}</h4>
-    {hint && (
-      <span className="text-[0.68rem] text-[var(--color-text-secondary)]">
-        {hint}
-      </span>
-    )}
   </div>
 );
 
@@ -102,11 +89,7 @@ const PathRow: React.FC<{
     </span>
     <div className="min-w-0 text-[0.8rem]">
       <div>{title}</div>
-      {detail && (
-        <div className="text-[0.72rem] text-[var(--color-text-secondary)]">
-          {detail}
-        </div>
-      )}
+      {detail && <Muted>{detail}</Muted>}
       {note && (
         <div className="text-[0.72rem]" style={{ color: "var(--status-crit)" }}>
           {note}
@@ -117,17 +100,16 @@ const PathRow: React.FC<{
   </li>
 );
 
+const passages = (n: number) => `${n} passage${n === 1 ? "" : "s"}`;
+
 const stepDetail = (step: TraceStep): string => {
   const parts: string[] = [];
   if (typeof step.candidates === "number")
     parts.push(`${step.candidates} candidates`);
-  if (typeof step.kept === "number")
-    parts.push(`${step.kept} passage${step.kept === 1 ? "" : "s"} kept`);
+  if (typeof step.kept === "number") parts.push(`${passages(step.kept)} kept`);
   if (step.queries && step.queries.length > 0)
     parts.push(`${step.queries.length + 1} queries`);
   if (typeof step.ms === "number") parts.push(fmtMs(step.ms));
-  if (step.crag && typeof step.crag.confidence === "number")
-    parts.push(`confidence ${step.crag.confidence}`);
   return parts.join(", ");
 };
 
@@ -140,6 +122,13 @@ const coverageNote = (step: TraceStep): string => {
 
 const labelFrom = (options: AnswerControlOption[], value: string) =>
   options.find((o) => o.value === value)?.label ?? value;
+
+const Timing: React.FC<{ ms?: number | null }> = ({ ms }) =>
+  typeof ms === "number" ? (
+    <span className="text-[0.7rem] text-[var(--color-text-secondary)]">
+      {fmtMs(ms)}
+    </span>
+  ) : null;
 
 export const AnswerInspector: React.FC<{ trace: AnswerTrace }> = ({
   trace,
@@ -157,16 +146,37 @@ export const AnswerInspector: React.FC<{ trace: AnswerTrace }> = ({
   const checkOff = trace.settings?.relevance_check === false;
   const noSources = !trace.abstained && trace.sources_in_prompt === 0;
   const batch = batchVerdicts(trace);
+  const isBatch = batch.n > 0;
   const generation = meter?.calls?.find((c) => c.preset === "generation");
   const header = headerLine(trace);
   const lastIdx = steps.length - 1;
+  const sources = trace.sources_in_prompt ?? 0;
 
-  const summary = settingsSummary(trace.settings, (kind, value) =>
+  const settings = settingsSummary(trace.settings, (kind, value) =>
     labelFrom(
       kind === "focus" ? controls.retrievalFocus : controls.answerStyle,
       value,
     ),
   );
+  const models = modelsLine(trace.models);
+  const costNote = costSourceNote(meter?.cost_sources, hasCalls);
+
+  const relevance = isBatch
+    ? `${batch.relevant} of ${batch.n} relevant${batch.declined ? `, ${batch.declined} declined` : ""}`
+    : trace.abstained
+      ? "declined to answer"
+      : noSources
+        ? "no sources"
+        : checkOff
+          ? "check off"
+          : verdict;
+  const relevanceColor = isBatch
+    ? batch.relevant === batch.n
+      ? "var(--status-good)"
+      : "var(--status-warn)"
+    : noSources || trace.abstained
+      ? "var(--status-crit)"
+      : VERDICT_COLOR[verdict];
 
   return (
     <section
@@ -199,88 +209,56 @@ export const AnswerInspector: React.FC<{ trace: AnswerTrace }> = ({
           id={bodyId}
           className="border-t border-[var(--color-border)] px-3.5 pb-3.5 pt-3"
         >
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(7.2rem,1fr))] gap-2">
-            <Tile
-              label="Route"
-              value={routeLabel(trace)}
-              sub={
-                trace.strategy_pinned_by === "user"
-                  ? "pinned by you"
-                  : trace.route
-                    ? "chosen by the router"
-                    : undefined
-              }
-            />
-            <Tile
-              label={trace.batch?.length ? "Questions" : "Retrieval steps"}
-              value={trace.batch?.length || steps.length}
-              sub={
-                trace.batch?.length
-                  ? "one retrieval per question"
-                  : steps.length > 0
-                    ? steps.map((s) => strategyLabel(s.strategy)).join(", ")
-                    : undefined
-              }
-            />
-            <Tile
-              label="Relevance verdict"
-              value={
-                batch.n > 0
-                  ? `${batch.relevant}/${batch.n} relevant`
-                  : noSources
-                    ? "no sources"
-                    : verdict
-              }
-              sub={
-                batch.n > 0
-                  ? batch.declined > 0
-                    ? `${batch.declined} declined`
-                    : "per question, see below"
-                  : trace.abstained
-                    ? "the assistant declined to answer"
-                    : noSources
-                      ? "answered without any sources"
-                      : checkOff
-                        ? "check was turned off"
-                        : undefined
-              }
-              color={
-                batch.n > 0
-                  ? batch.relevant === batch.n
-                    ? "var(--status-good)"
-                    : "var(--status-warn)"
-                  : noSources
-                    ? "var(--status-crit)"
-                    : VERDICT_COLOR[verdict]
-              }
-            />
-            <Tile label="First token" value={fmtMs(meter?.ttft_ms)} />
-            <Tile
+          <div className="flex flex-wrap gap-x-5 gap-y-1.5" data-testid="facts">
+            {isBatch ? (
+              <Fact label="Questions" value={batch.n} />
+            ) : (
+              <Fact label="Route" value={routeLabel(trace)} />
+            )}
+            {!isBatch && (
+              <Fact
+                label="Sources"
+                value={trace.abstained ? "none used" : passages(sources)}
+              />
+            )}
+            <Fact label="Relevance" value={relevance} color={relevanceColor} />
+            {isBatch ? (
+              <>
+                <Fact label="Wall-clock" value={fmtMs(meter?.total_ms)} />
+              </>
+            ) : (
+              <>
+                <Fact label="First token" value={fmtMs(meter?.ttft_ms)} />
+                <Fact label="Total" value={fmtMs(meter?.total_ms)} />
+              </>
+            )}
+            <Fact
               label="Model calls"
               value={hasCalls ? llmCalls(meter?.calls).length : "n/a"}
             />
-            <Tile
+            <Fact
               label="Tokens"
-              value={hasCalls ? fmtTokens(tokens.input) : "n/a"}
-              sub={hasCalls ? `in, ${fmtTokens(tokens.output)} out` : undefined}
-            />
-            <Tile
-              label="Cost"
-              value={fmtCost(meter?.cost_usd)}
-              sub={
-                meter?.cost_usd == null && hasCalls
-                  ? "a model has no price listed"
-                  : undefined
+              value={
+                hasCalls
+                  ? `${fmtTokens(tokens.input)} in, ${fmtTokens(tokens.output)} out`
+                  : "n/a"
               }
             />
-            <Tile label="Settings used" value={summary} wide />
+            <Fact label="Cost" value={fmtCost(meter?.cost_usd)} />
           </div>
+          {(settings || costNote) && (
+            <div className="mt-1.5">
+              <Muted>
+                {[settings ? `Settings: ${settings}` : "", costNote]
+                  .filter(Boolean)
+                  .join(". ")}
+              </Muted>
+            </div>
+          )}
 
           {timeline && (
             <>
-              <SectionTitle
-                title="Where the time went"
-              />
+              <SectionTitle title="Where the time went" />
               <div className="relative pt-3">
                 <div
                   role="img"
@@ -325,37 +303,18 @@ export const AnswerInspector: React.FC<{ trace: AnswerTrace }> = ({
             </>
           )}
 
-          <SectionTitle
-            title="Decision path"
-            hint="router, retrieval steps, relevance verdicts"
-          />
+          <SectionTitle title="Decision path" />
           <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
             <PathRow
               badge="R"
               title={
-                trace.route === "forced" ? (
-                  "Retrieval strategy pinned by you"
-                ) : trace.route ? (
-                  <>
-                    Router classified the question as{" "}
-                    <code className="rounded bg-[var(--color-surface-elevated)] px-1 text-[0.75rem]">
-                      {trace.route}
-                    </code>
-                  </>
-                ) : (
-                  "No router step"
-                )
+                trace.route === "forced"
+                  ? "Retrieval strategy pinned by you"
+                  : trace.route
+                    ? `Router: ${trace.route}`
+                    : "No router step"
               }
-              detail={[trace.models?.fast, trace.standalone_question]
-                .filter(Boolean)
-                .join(", ")}
-              chip={
-                typeof meter?.stages_ms?.route === "number" ? (
-                  <span className="text-[0.7rem] text-[var(--color-text-secondary)]">
-                    {fmtMs(meter.stages_ms.route)}
-                  </span>
-                ) : undefined
-              }
+              chip={<Timing ms={meter?.stages_ms?.route} />}
             />
             {(trace.batch ?? []).map((item, i) => {
               const v = verdictOf(item as TraceStep);
@@ -367,9 +326,7 @@ export const AnswerInspector: React.FC<{ trace: AnswerTrace }> = ({
                   title={item.question}
                   detail={[
                     strategyLabel(item.strategy),
-                    typeof item.kept === "number"
-                      ? `${item.kept} passage${item.kept === 1 ? "" : "s"}`
-                      : "",
+                    typeof item.kept === "number" ? passages(item.kept) : "",
                     item.queries && item.queries.length > 0
                       ? `${item.queries.length + 1} queries`
                       : "",
@@ -411,26 +368,24 @@ export const AnswerInspector: React.FC<{ trace: AnswerTrace }> = ({
               badge="G"
               title={
                 trace.abstained
-                  ? "The assistant declined to answer from these sources"
-                  : "Answer generated"
+                  ? "Declined to answer from these sources"
+                  : isBatch
+                    ? `${batch.n} answers written from ${passages(sources)}`
+                    : `Answer written from ${passages(sources)}`
               }
-              detail={[
-                trace.models?.generation,
+              detail={
                 generation?.input_tokens != null
                   ? `${fmtTokens(generation.input_tokens)} prompt tokens`
-                  : "",
-              ]
-                .filter(Boolean)
-                .join(", ")}
-              chip={
-                typeof meter?.stages_ms?.generate === "number" ? (
-                  <span className="text-[0.7rem] text-[var(--color-text-secondary)]">
-                    {fmtMs(meter.stages_ms.generate)}
-                  </span>
-                ) : undefined
+                  : undefined
               }
+              chip={<Timing ms={meter?.stages_ms?.generate} />}
             />
           </ol>
+          {models && (
+            <div className="mt-2">
+              <Muted>Models: {models}</Muted>
+            </div>
+          )}
         </div>
       )}
     </section>

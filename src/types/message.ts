@@ -72,6 +72,9 @@ export interface TraceCall {
   model?: string;
   input_tokens?: number | null;
   output_tokens?: number | null;
+  cost_usd?: number | null;
+  // "billed" (provider reported the charge), "live" (fetched price list), "table" (static) or ""
+  cost_source?: string;
 }
 
 export interface TraceSettings {
@@ -101,6 +104,7 @@ export interface AnswerTrace {
     stages_ms?: Record<string, number | null>;
     calls?: TraceCall[];
     cost_usd?: number | null;
+    cost_sources?: Record<string, number>;
   };
   models?: Record<string, string | null>;
 }

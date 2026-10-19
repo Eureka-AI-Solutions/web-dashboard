@@ -89,7 +89,7 @@ describe("AnswerInspector", () => {
     });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(toggle).toHaveTextContent(
-      "factual > hybrid_search > raptor_search, 6.9 s, $0.0016",
+      "factual, 2 retrieval steps, 6.9 s, $0.0016",
     );
     expect(screen.queryByText("Decision path")).toBeNull();
 
@@ -102,16 +102,15 @@ describe("AnswerInspector", () => {
     render(<MessageList messages={[assistant(full)]} />);
     await open();
 
-    expect(screen.getByText("Relevance verdict")).toBeInTheDocument();
-    expect(screen.getByText("3.1 s", { selector: "div" })).toBeInTheDocument();
-    expect(
-      screen.getByText("$0.0016", { selector: "div" }),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Relevance")).toBeInTheDocument();
+    expect(screen.getByText("3.1 s")).toBeInTheDocument();
+    expect(screen.getByText("$0.0016")).toBeInTheDocument();
     expect(
       screen.getByText(
-        /Exact terms \+ meaning, Brief, 30 candidates, up to 6 passages/,
+        /Settings: focus Exact terms \+ meaning, style Brief, 30 candidates, up to 6 passages/,
       ),
     ).toBeInTheDocument();
+    expect(screen.getByText(/Models: routing and checks m\/fast, answer m\/gen/)).toBeInTheDocument();
     expect(screen.getByTestId("ttft-marker")).toBeInTheDocument();
     expect(screen.getByTestId("stage-generate")).toBeInTheDocument();
 
@@ -147,7 +146,7 @@ describe("AnswerInspector", () => {
       "not checked",
     );
     expect(screen.queryByTestId("ttft-marker")).toBeNull();
-    expect(screen.getByText("check was turned off")).toBeInTheDocument();
+    expect(screen.getByText("check off")).toBeInTheDocument();
     expect(screen.queryByText("Where the time went")).toBeNull();
   });
 });
@@ -199,8 +198,7 @@ describe("AnswerInspector question list", () => {
     );
     await open();
     expect(screen.getByText("Questions")).toBeInTheDocument();
-    expect(screen.getByText("1/2 relevant")).toBeInTheDocument();
-    expect(screen.getByText("1 declined")).toBeInTheDocument();
+    expect(screen.getByText("1 of 2 relevant, 1 declined")).toBeInTheDocument();
     expect(screen.getByText("What is the owl called?")).toBeInTheDocument();
     expect(screen.getByText(/No relevant passages were found for this question/)).toBeInTheDocument();
     const chips = screen.getAllByTestId("verdict-chip").map((c) => c.textContent);

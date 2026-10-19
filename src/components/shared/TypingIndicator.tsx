@@ -50,11 +50,11 @@ const StepList = ({
       aria-live="polite"
       data-testid="pipeline-steps"
     >
-      {steps.map((s) => {
+      {steps.map((s, i) => {
         const done = s.endedAt !== undefined;
         return (
           <motion.li
-            key={s.startedAt + s.label}
+            key={`${i}-${s.label}`}
             initial={reduced ? false : { opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: reduced ? 0 : 0.15 }}
@@ -76,7 +76,9 @@ const StepList = ({
             </span>
             <span>{s.label}</span>
             <span className="ml-auto pl-4 text-[0.72rem] tabular-nums opacity-70">
-              {formatElapsed((s.endedAt ?? now) - s.startedAt)}
+              {s.replayed
+                ? ""
+                : formatElapsed((s.endedAt ?? now) - s.startedAt)}
             </span>
           </motion.li>
         );

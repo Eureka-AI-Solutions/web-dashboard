@@ -8,13 +8,17 @@ import { formatElapsed } from "./pipelineSteps.ts";
 
 export type Verdict = "correct" | "ambiguous" | "incorrect" | "not checked";
 
+// Same names as the retrieval focus menu, with the strategy that ran in brackets.
 export const STRATEGY_LABELS: Record<string, string> = {
-  hybrid_search: "Keywords + meaning",
-  vector_search: "Meaning search",
-  raptor_search: "Connected ideas (RAPTOR)",
-  hierarchical_search: "Document structure",
-  global_summary: "Whole-document overview",
-  web_search: "Web search",
+  hybrid_search: "Exact terms + meaning (hybrid search)",
+  vector_search: "Pinpoint a fact (vector search)",
+  raptor_search: "Explain a concept (RAPTOR tree)",
+  hierarchical_search: "Explain a concept (section tree)",
+  hybrid_graph_search: "Compare & connect (graph search)",
+  graph_search: "Compare & connect (graph search)",
+  global_summary: "Whole document (overview)",
+  web_search: "Search the web (web search)",
+  direct_answer: "Answered directly (no retrieval)",
 };
 
 export const strategyLabel = (s?: string): string =>
@@ -23,18 +27,28 @@ export const strategyLabel = (s?: string): string =>
 export const STAGES: { key: string; label: string; color: string }[] = [
   { key: "condense", label: "Rewrite", color: "var(--stage-rewrite)" },
   { key: "route", label: "Route", color: "var(--stage-route)" },
+  { key: "decompose", label: "Split", color: "var(--stage-route)" },
   { key: "retrieve", label: "Retrieve", color: "var(--stage-retrieve)" },
   { key: "rerank", label: "Re-rank", color: "var(--stage-rerank)" },
   { key: "grade", label: "Relevance check", color: "var(--stage-grade)" },
+  { key: "reformulate", label: "Reformulate", color: "var(--stage-route)" },
   { key: "generate", label: "Generate", color: "var(--stage-generate)" },
-  { key: "questions", label: "Questions, in parallel", color: "var(--stage-retrieve)" },
 ];
+
+// Wall-clock of a question list; the other stages are summed model time.
+const WALL_KEY = "questions";
 
 export const hasTrace = (trace?: AnswerTrace | null): trace is AnswerTrace =>
   !!trace && typeof trace === "object" && Object.keys(trace).length > 0;
 
-export const fmtMs = (ms?: number | null): string =>
-  typeof ms === "number" ? formatElapsed(ms) : "n/a";
+export const fmtMs = (ms?: number | null): string => {
+  if (typeof ms !== "number") return "n/a";
+  if (ms >= 90_000) {
+    const total = Math.round(ms / 1000);
+    return `${Math.floor(total / 60)} m ${total % 60} s`;
+  }
+  return formatElapsed(ms);
+};
 
 export const fmtTokens = (n: number): string =>
   n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
@@ -43,6 +57,8 @@ export const fmtCost = (usd?: number | null): string =>
   typeof usd === "number"
     ? `$${usd < 0.01 ? usd.toFixed(4) : usd.toFixed(3)}`
     : "n/a";
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export const verdictOf = (step: TraceStep): Verdict => {
   const v = step.crag?.verdict;
@@ -69,25 +85,35 @@ export interface StageSegment {
 
 export interface Timeline {
   segments: StageSegment[];
+  // What the bar is scaled to: wall-clock for one answer, summed model time for a list.
   totalMs: number;
   ttftPct: number | null;
+  // Set for a question list, where stages ran side by side.
+  wallMs: number | null;
 }
+
+const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const buildTimeline = (trace: AnswerTrace): Timeline | null => {
   const stages = trace.meter?.stages_ms ?? {};
   const known = STAGES.map((s) => ({ ...s, ms: stages[s.key] ?? 0 }));
   const extra = Object.keys(stages)
-    .filter((k) => !STAGES.some((s) => s.key === k))
+    .filter((k) => k !== WALL_KEY && !STAGES.some((s) => s.key === k))
     .map((k) => ({
       key: k,
-      label: k,
+      label: titleCase(k),
       color: "var(--stage-other)",
       ms: stages[k] ?? 0,
     }));
   const segments = [...known, ...extra].filter((s) => s.ms > 0);
-  if (segments.length === 0) return null;
+  const wall = stages[WALL_KEY];
+  const parallel = typeof wall === "number" && wall > 0;
+  if (segments.length === 0 && !parallel) return null;
 
   const sum = segments.reduce((a, s) => a + s.ms, 0);
+  if (parallel) {
+    return { segments, totalMs: sum, ttftPct: null, wallMs: wall };
+  }
   const total = trace.meter?.total_ms ?? 0;
   if (total - sum > 50) {
     segments.push({
@@ -103,7 +129,7 @@ export const buildTimeline = (trace: AnswerTrace): Timeline | null => {
     typeof ttft === "number" && ttft >= 0
       ? Math.min(99, (ttft / totalMs) * 100)
       : null;
-  return { segments, totalMs, ttftPct };
+  return { segments, totalMs, ttftPct, wallMs: null };
 };
 
 export const llmCalls = (calls?: TraceCall[]): TraceCall[] =>
@@ -132,45 +158,85 @@ export const routeLabel = (trace: AnswerTrace): string => {
   return trace.route;
 };
 
+// Only what differs from the defaults; an empty string means nothing worth saying.
 export const settingsSummary = (
   s: TraceSettings | undefined,
   labelFor: (kind: "focus" | "style", value: string) => string,
 ): string => {
-  if (!s) return "n/a";
+  if (!s) return "";
   const parts: string[] = [];
-  if (s.retrieval_focus) parts.push(labelFor("focus", s.retrieval_focus));
-  if (s.answer_style) parts.push(labelFor("style", s.answer_style));
+  if (s.retrieval_focus && s.retrieval_focus !== "auto")
+    parts.push(`focus ${labelFor("focus", s.retrieval_focus)}`);
+  if (s.answer_style && s.answer_style !== "standard")
+    parts.push(`style ${labelFor("style", s.answer_style)}`);
   if (typeof s.candidates === "number")
     parts.push(`${s.candidates} candidates`);
   if (typeof s.top_n === "number") parts.push(`up to ${s.top_n} passages`);
-  if (typeof s.rerank === "boolean")
-    parts.push(s.rerank ? "re-rank on" : "re-rank off");
-  if (typeof s.relevance_check === "boolean")
-    parts.push(
-      s.relevance_check ? "relevance check on" : "relevance check off",
-    );
-  parts.push(
-    typeof s.temperature === "number"
-      ? `temperature ${s.temperature}`
-      : "default temperature",
-  );
+  if (s.rerank === false) parts.push("re-rank off");
+  if (s.relevance_check === false) parts.push("relevance check off");
+  if (typeof s.temperature === "number")
+    parts.push(`temperature ${s.temperature}`);
   if (s.generation_model) parts.push(`model ${s.generation_model}`);
   return parts.join(", ");
 };
 
 export const headerLine = (trace: AnswerTrace): string => {
   const steps = trace.steps ?? [];
-  const path = [
-    ...(trace.route ? [trace.route] : []),
-    ...steps.map((s) => s.strategy ?? "?"),
-  ].join(" > ");
+  const batch = batchVerdicts(trace);
+  const what =
+    batch.n > 0
+      ? `${plural(batch.n, "question")}, ${batch.relevant} relevant`
+      : [
+          trace.route === "forced" ? "pinned" : trace.route || "",
+          steps.length > 0 ? plural(steps.length, "retrieval step") : "",
+        ]
+          .filter(Boolean)
+          .join(", ");
   const total = trace.meter?.total_ms ?? buildTimeline(trace)?.totalMs;
   const cost = trace.meter?.cost_usd;
   return [
-    path,
+    what,
     typeof total === "number" ? fmtMs(total) : "",
     typeof cost === "number" ? fmtCost(cost) : "",
   ]
     .filter(Boolean)
     .join(", ");
+};
+
+// One line on how the cost figure was obtained, from the per-call sources.
+export const costSourceNote = (
+  sources?: Record<string, number>,
+  hasCalls = false,
+): string => {
+  if (!sources || !hasCalls) return "";
+  const billed = sources.billed ?? 0;
+  const live = sources.live ?? 0;
+  const table = sources.table ?? 0;
+  const unpriced = sources.unpriced ?? 0;
+  const n = billed + live + table + unpriced;
+  if (n === 0) return "";
+  if (unpriced > 0)
+    return `${plural(unpriced, "call")} on a model with no listed price, so the total is unknown`;
+  if (billed === n) return "cost billed by OpenRouter";
+  if (table === n) return "cost estimated from the price table";
+  const parts: string[] = [];
+  if (billed) parts.push(`${plural(billed, "call")} billed by OpenRouter`);
+  if (live) parts.push(`${live} priced from OpenRouter's current list`);
+  if (table) parts.push(`${table} from the price table`);
+  return `cost: ${parts.join(", ")}`;
+};
+
+export const modelsLine = (models?: Record<string, string | null>): string => {
+  if (!models) return "";
+  const parts: string[] = [];
+  if (models.fast && models.grader && models.grader !== models.fast) {
+    parts.push(`routing ${models.fast}`, `relevance check ${models.grader}`);
+  } else if (models.fast) {
+    parts.push(`routing and checks ${models.fast}`);
+  }
+  if (models.generation) parts.push(`answer ${models.generation}`);
+  if (models.embedding) parts.push(`embeddings ${models.embedding}`);
+  if (models.reranker && models.reranker !== "off")
+    parts.push(`re-ranker ${models.reranker}`);
+  return parts.join(", ");
 };

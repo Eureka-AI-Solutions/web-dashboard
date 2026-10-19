@@ -38,4 +38,12 @@ describe("formatElapsed", () => {
     expect(formatElapsed(1840)).toBe("1.8 s");
     expect(formatElapsed(-5)).toBe("0 ms");
   });
+
+  it("flags a replayed step", () => {
+    const steps = pushPipelineStep([], "Routing", 1000, true);
+    expect(steps[0].replayed).toBe(true);
+    const next = pushPipelineStep(steps, "Searching", 1500);
+    expect(next[1].replayed).toBeUndefined();
+    expect(next[0].endedAt).toBe(1500);
+  });
 });

@@ -23,7 +23,11 @@ import {
 } from "@ant-design/icons";
 import { motion } from "framer-motion";
 import { api } from "../../api/api";
-import { isUsable, type Document, type DocumentStatus } from "../../types/document";
+import {
+  isUsable,
+  type Document,
+  type DocumentStatus,
+} from "../../types/document";
 import { BsFiletypeDocx } from "react-icons/bs";
 import moment from "moment";
 import { EditModal } from "./EditModal";
@@ -36,15 +40,19 @@ import Skeleton from "../shared/Skeleton";
 import { RotatingLines } from "react-loader-spinner";
 import { useChatSession } from "../../store/chatSession";
 
+const SUMMARIZING_NOTE =
+  "You can already chat with this file. Section summaries are still being built, so answers to broad questions may miss context until it is fully ready.";
+
 const statusConfig: Record<
   DocumentStatus,
-  { label: string; color: string; bg: string }
+  { label: string; color: string; bg: string; note?: string }
 > = {
   ready: { label: "Ready", color: "#16a34a", bg: "rgba(22, 163, 74, 0.1)" },
   summarizing: {
-    label: "Ready, building summaries",
-    color: "#16a34a",
-    bg: "rgba(22, 163, 74, 0.1)",
+    label: "Usable",
+    color: "#d97706",
+    bg: "rgba(217, 119, 6, 0.12)",
+    note: "Summaries building, answers may miss context",
   },
   processing: {
     label: "Processing",
@@ -67,9 +75,11 @@ const { Dragger } = Upload;
 const AnimatedProgress = ({
   target,
   updatedAt,
+  color = "#3b82f6",
 }: {
   target: number;
   updatedAt?: string;
+  color?: string;
 }) => {
   const [display, setDisplay] = useState(() =>
     estimateProgress(target, updatedAt, Date.now()),
@@ -89,7 +99,7 @@ const AnimatedProgress = ({
     <Progress
       percent={Math.round(display)}
       size="small"
-      strokeColor="#3b82f6"
+      strokeColor={color}
       showInfo={false}
       style={{ maxWidth: "102px" }}
     />
@@ -279,26 +289,42 @@ const Documents = () => {
   const renderDocumentStatus = (doc: Document) => {
     const status = statusConfig[doc.status] ?? statusConfig.pending;
     if (doc.status === "processing" || doc.status === "summarizing") {
+      const badge = (
+        <div
+          className="inline-flex items-center gap-[5px] px-2 py-[3px] rounded-md text-[0.78rem] font-semibold mb-1 whitespace-nowrap"
+          style={{ background: status.bg, color: status.color }}
+        >
+          <RotatingLines
+            visible={true}
+            height="13"
+            width="13"
+            color={status.color}
+            strokeWidth="5"
+            animationDuration="0.75"
+            ariaLabel="rotating-lines-loading"
+            wrapperStyle={{}}
+            wrapperClass=""
+          />
+          {status.label}
+        </div>
+      );
       return (
         <div>
-          <div
-            className="inline-flex items-center gap-[5px] px-2 py-[3px] rounded-md text-[0.78rem] font-semibold mb-1"
-            style={{ background: status.bg, color: status.color }}
-          >
-            <RotatingLines
-              visible={true}
-              height="15"
-              width="15"
-              color={status.color}
-              strokeWidth="5"
-              animationDuration="0.75"
-              ariaLabel="rotating-lines-loading"
-              wrapperStyle={{}}
-              wrapperClass=""
-            />
-            {status.label}
-          </div>
-          <AnimatedProgress target={doc.progress} updatedAt={doc.updatedAt} />
+          {status.note ? (
+            <Tooltip title={SUMMARIZING_NOTE}>{badge}</Tooltip>
+          ) : (
+            badge
+          )}
+          <AnimatedProgress
+            target={doc.progress}
+            updatedAt={doc.updatedAt}
+            color={status.color}
+          />
+          {status.note && (
+            <div className="text-[0.7rem] leading-tight text-[var(--color-text-secondary)] max-w-[130px]">
+              {status.note}
+            </div>
+          )}
         </div>
       );
     }

@@ -50,8 +50,8 @@ export const getStatusInfo = (status: DocumentStatus) => {
     case "summarizing":
       return {
         icon: <LoadingOutlined spin />,
-        color: "#22c55e",
-        label: "Ready, building summaries",
+        color: "#d97706",
+        label: "Usable. Summaries still building, answers may miss context",
         selectable: true,
       };
     case "processing":
