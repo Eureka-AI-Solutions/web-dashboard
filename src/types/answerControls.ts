@@ -94,6 +94,17 @@ export const sanitizeRetrievalSettings = (
 export const hasRetrievalSettings = (s?: RetrievalSettings): boolean =>
   !!s && Object.keys(s).length > 0;
 
+// Retrieval strategy each focus pins (ai-layer answer_controls.FOCUS_STRATEGY), shown in the menu.
+export const FOCUS_STRATEGY_LABELS: Record<string, string> = {
+  auto: "Router picks the strategy",
+  pinpoint: "Vector search",
+  exact: "Hybrid search (BM25 + vectors)",
+  conceptual: "Hierarchical search (summary tree)",
+  compare: "Hybrid + knowledge-graph search",
+  summary: "Global summary from section summaries",
+  web: "Web search (Tavily)",
+};
+
 // used when /chat/answer-controls is unreachable, keep in sync with the api
 export const BUNDLED_ANSWER_CONTROLS: AnswerControls = {
   retrievalFocus: [

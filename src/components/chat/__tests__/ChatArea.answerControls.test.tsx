@@ -151,6 +151,17 @@ describe("ChatArea answer controls", () => {
     ).toEqual({ retrievalFocus: "pinpoint", answerStyle: "standard" });
   });
 
+  it("shows the retrieval strategy under each focus option", async () => {
+    render(<ChatArea />);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /retrieval focus/i }),
+    );
+    expect(
+      await screen.findByText("Hybrid search (BM25 + vectors)"),
+    ).toBeInTheDocument();
+  });
+
   it("rehydrates the last selection from localStorage", async () => {
     localStorage.setItem(
       ANSWER_CONTROLS_DEFAULT_KEY,

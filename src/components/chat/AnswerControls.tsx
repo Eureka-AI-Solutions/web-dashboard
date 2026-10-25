@@ -11,6 +11,7 @@ import { useAnswerControls } from "../../hooks/useAnswerControls.ts";
 import {
   DEFAULT_ANSWER_STYLE,
   DEFAULT_RETRIEVAL_FOCUS,
+  FOCUS_STRATEGY_LABELS,
   hasRetrievalSettings,
   type AnswerControlOption,
   type AnswerControlsSelection,
@@ -33,7 +34,17 @@ const AnswerControlSelect: React.FC<{
   defaultValue: string;
   onChange: (value: string) => void;
   disabled: boolean;
-}> = ({ ariaLabel, icon, options, value, defaultValue, onChange, disabled }) => {
+  strategies?: Record<string, string>;
+}> = ({
+  ariaLabel,
+  icon,
+  options,
+  value,
+  defaultValue,
+  onChange,
+  disabled,
+  strategies,
+}) => {
   const [open, setOpen] = useState(false);
   const selected = options.find((o) => o.value === value);
   const isDefault = value === defaultValue;
@@ -60,6 +71,14 @@ const AnswerControlSelect: React.FC<{
             >
               {o.bestFor}
             </div>
+            {strategies?.[o.value] && (
+              <div
+                className="font-mono text-[0.65rem] leading-snug whitespace-normal mt-0.5 opacity-70"
+                style={{ color: "var(--color-text-secondary)" }}
+              >
+                {strategies[o.value]}
+              </div>
+            )}
           </div>
           {active && (
             <CheckOutlined
@@ -137,6 +156,7 @@ export const AnswerControls: React.FC<AnswerControlsProps> = ({
         defaultValue={DEFAULT_RETRIEVAL_FOCUS}
         onChange={(retrievalFocus) => onChange({ ...value, retrievalFocus })}
         disabled={disabled}
+        strategies={FOCUS_STRATEGY_LABELS}
       />
       <AnswerControlSelect
         ariaLabel="Answer style"
