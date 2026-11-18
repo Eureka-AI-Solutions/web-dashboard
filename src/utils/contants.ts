@@ -10,7 +10,6 @@ import {
   type AnswerControlsSelection,
 } from "../types/answerControls.ts";
 
-export const SOCRATIC_DEFAULT_KEY = "socratic_default";
 
 export const ANSWER_CONTROLS_DEFAULT_KEY = "answer_controls_default";
 
@@ -45,22 +44,6 @@ export const readAnswerControlsDefault = (): AnswerControlsSelection => {
 export const writeAnswerControlsDefault = (value: AnswerControlsSelection) => {
   try {
     localStorage.setItem(ANSWER_CONTROLS_DEFAULT_KEY, JSON.stringify(value));
-  } catch {
-    // storage unavailable; the selection still works for the rest of the session
-  }
-};
-
-export const readSocraticDefault = (): boolean => {
-  try {
-    return localStorage.getItem(SOCRATIC_DEFAULT_KEY) === "true";
-  } catch {
-    return false;
-  }
-};
-
-export const writeSocraticDefault = (value: boolean) => {
-  try {
-    localStorage.setItem(SOCRATIC_DEFAULT_KEY, String(value));
   } catch {
     // storage unavailable; the selection still works for the rest of the session
   }
