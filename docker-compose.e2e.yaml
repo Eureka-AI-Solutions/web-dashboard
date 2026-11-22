@@ -1,4 +1,4 @@
-# full stack for e2e, api and ai are expected next to this repo
+# full stack for e2e, api-layer and ai-layer are expected next to this repo
 # docker compose -f docker-compose.e2e.yaml up --build
 # keys go in e2e/.env.e2e (gitignored)
 
@@ -41,7 +41,7 @@ services:
 
   api-layer:
     build:
-      context: ../api
+      context: ../api-layer
     depends_on:
       postgres: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
@@ -65,7 +65,7 @@ services:
 
   ai-layer:
     build:
-      context: ../ai
+      context: ../ai-layer
       dockerfile: Dockerfile.e2e
     depends_on:
       rabbitmq: { condition: service_healthy }
