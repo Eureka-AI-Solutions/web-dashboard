@@ -37,8 +37,8 @@ jobs:
             VITE_ENV=prod
             VITE_GOOGLE_CLIENT_ID=${{ secrets.VITE_GOOGLE_CLIENT_ID }}
           tags: |
-            ghcr.io/eureka-ai-solutions/web:latest
-            ghcr.io/eureka-ai-solutions/web:${{ github.sha }}
+            ghcr.io/eureka-ai-solutions/web-dashboard:latest
+            ghcr.io/eureka-ai-solutions/web-dashboard:${{ github.sha }}
 
       - uses: google-github-actions/auth@v3
         with:
