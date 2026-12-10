@@ -8,9 +8,11 @@ import {
 import { motion } from "framer-motion";
 import { Tooltip } from "antd";
 import type { SourceCitation } from "../../types/message";
+import { citedIndices } from "./citationMarkers";
 
 interface CitationListProps {
   sources: SourceCitation[];
+  content?: string;
   onCitationClick?: (citation: SourceCitation) => void;
 }
 
@@ -36,25 +38,33 @@ const COLLAPSED_SOURCES = 12;
 
 export const CitationList: React.FC<CitationListProps> = ({
   sources,
+  content,
   onCitationClick,
 }) => {
-  // One chip per cited passage; collapsing by document would make it
-  // impossible to open the specific place an answer came from. Numbering must
-  // match the inline [n] markers, so it follows the citation order as sent.
-  const passages = useMemo(() => {
-    const seen = new Set<string>();
-    return sources
-      .map((source, idx) => ({ source, label: idx + 1 }))
-      .filter(({ source }) => {
-        const key = `${source.documentId}:${source.startChar ?? -1}:${source.chunkContent.slice(0, 60)}`;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      });
-  }, [sources]);
+  const { passages, hasCited } = useMemo(() => {
+    const cited = content
+      ? citedIndices(content, sources.length)
+      : new Set<number>();
+    const kept = new Map<
+      string,
+      { source: SourceCitation; label: number; cited: boolean }
+    >();
+    sources.forEach((source, idx) => {
+      const key = `${source.documentId}:${source.startChar ?? -1}:${source.chunkContent.slice(0, 60)}`;
+      const isCited = cited.has(idx + 1);
+      const existing = kept.get(key);
+      // a cited later duplicate marks the kept earlier passage as cited
+      if (existing) existing.cited ||= isCited;
+      else kept.set(key, { source, label: idx + 1, cited: isCited });
+    });
+    return { passages: [...kept.values()], hasCited: cited.size > 0 };
+  }, [sources, content]);
 
   const [expanded, setExpanded] = useState(false);
-  const visible = expanded ? passages : passages.slice(0, COLLAPSED_SOURCES);
+  const collapsed = hasCited
+    ? passages.filter((p) => p.cited)
+    : passages.slice(0, COLLAPSED_SOURCES);
+  const visible = expanded ? passages : collapsed;
   const hidden = passages.length - visible.length;
 
   if (passages.length === 0) return null;
@@ -109,7 +119,11 @@ export const CitationList: React.FC<CitationListProps> = ({
           onClick={() => setExpanded((e) => !e)}
           className="inline-flex items-center px-[9px] py-[3px] rounded-[20px] border border-dashed border-[var(--color-border)] bg-transparent text-[var(--color-text-secondary)] text-[0.75rem] font-medium cursor-pointer hover:text-[var(--color-primary)] hover:border-[var(--color-primary)]"
         >
-          {expanded ? "Show fewer" : `Show all ${passages.length} sources`}
+          {expanded
+            ? "Show fewer"
+            : hasCited
+              ? `+${hidden} more retrieved`
+              : `Show all ${passages.length} sources`}
         </button>
       )}
     </motion.div>

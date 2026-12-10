@@ -335,6 +335,7 @@ export const MessageList: React.FC<MessageListProps> = React.memo(
                       !isLastAssistant && (
                         <CitationList
                           sources={msg.sources}
+                          content={msg.content}
                           onCitationClick={onCitationClick}
                         />
                       )}
