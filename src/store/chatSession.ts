@@ -24,12 +24,18 @@ interface ChatSessionState {
   activeDocumentInPreview: Partial<Document> | null;
   previewHighlight: PreviewHighlight | null;
   chatSessionHistory: ChatSession[];
+  hasMoreChatSessions: boolean;
+  isLoadingMoreChatSessions: boolean;
+  chatSessionQuery: string;
   sessionDocumentIds: string[];
   /** Bumped whenever the document library changes, to invalidate cached lists. */
   documentsVersion: number;
   refreshDocuments: () => void;
   setActiveChatSession: (chatSession: ChatSession | null) => void;
   fetchChatSessionHistory: () => Promise<void>;
+  fetchMoreChatSessions: () => Promise<void>;
+  setChatSessionQuery: (query: string) => Promise<void>;
+  updateChatSessionTitle: (id: string, title: string) => void;
   setSessionDocumentIds: (ids: string[]) => void;
   setActiveDocumentInPreview: (doc: Partial<Document> | null) => void;
   openCitationInPreview: (citation: SourceCitation) => void;
@@ -47,11 +53,26 @@ export interface PreviewTarget {
   sectionPath?: string;
 }
 
+export const CHAT_SESSION_PAGE_SIZE = 30;
+
+// bumped by every first-page load; responses from older loads are dropped
+let listRequestId = 0;
+let moreInFlight = false;
+
+const listParams = (query: string, last?: ChatSession) => ({
+  limit: CHAT_SESSION_PAGE_SIZE,
+  ...(last && { before: last.createdAt, beforeId: last.id }),
+  ...(query && { q: query }),
+});
+
 export const useChatSession = create<ChatSessionState>((set, get) => ({
   activeChatSession: null,
   activeDocumentInPreview: null,
   previewHighlight: null,
   chatSessionHistory: [],
+  hasMoreChatSessions: false,
+  isLoadingMoreChatSessions: false,
+  chatSessionQuery: "",
   sessionDocumentIds: [],
   documentsVersion: 0,
   refreshDocuments: () =>
@@ -59,16 +80,78 @@ export const useChatSession = create<ChatSessionState>((set, get) => ({
   setActiveChatSession: (chatSession: ChatSession | null) =>
     set({ activeChatSession: chatSession }),
   fetchChatSessionHistory: async () => {
+    const requestId = ++listRequestId;
+    moreInFlight = false;
+    set({ isLoadingMoreChatSessions: false });
     try {
-      const response: AxiosResponse<ChatSession[]> = await api.get("/v1/chat");
+      const response: AxiosResponse<ChatSession[]> = await api.get("/v1/chat", {
+        params: listParams(get().chatSessionQuery),
+      });
+      if (requestId !== listRequestId) return;
       if (response.status === 200) {
-        return set({ chatSessionHistory: response.data ?? [] });
+        const items = response.data ?? [];
+        return set({
+          chatSessionHistory: items,
+          hasMoreChatSessions: items.length >= CHAT_SESSION_PAGE_SIZE,
+        });
       }
     } catch (e) {
+      if (requestId !== listRequestId) return;
       console.log(e);
       message.error("Failed to load chat sessions.");
     }
-    return set({ chatSessionHistory: [] });
+    return set({ chatSessionHistory: [], hasMoreChatSessions: false });
+  },
+  fetchMoreChatSessions: async () => {
+    const { chatSessionHistory, hasMoreChatSessions, chatSessionQuery } = get();
+    if (moreInFlight || !hasMoreChatSessions || chatSessionHistory.length === 0)
+      return;
+    const requestId = listRequestId;
+    moreInFlight = true;
+    set({ isLoadingMoreChatSessions: true });
+    try {
+      const response: AxiosResponse<ChatSession[]> = await api.get("/v1/chat", {
+        params: listParams(
+          chatSessionQuery,
+          chatSessionHistory[chatSessionHistory.length - 1],
+        ),
+      });
+      if (requestId !== listRequestId) return;
+      const items = response.data ?? [];
+      const known = new Set(get().chatSessionHistory.map((c) => c.id));
+      const fresh = items.filter((c) => !known.has(c.id));
+      set((state) => ({
+        chatSessionHistory: [...state.chatSessionHistory, ...fresh],
+        // a page that adds nothing would repeat the same cursor forever
+        hasMoreChatSessions:
+          items.length >= CHAT_SESSION_PAGE_SIZE && fresh.length > 0,
+      }));
+    } catch (e) {
+      if (requestId !== listRequestId) return;
+      console.log(e);
+      message.error("Failed to load more chat sessions.");
+      set({ hasMoreChatSessions: false });
+    } finally {
+      if (requestId === listRequestId) {
+        moreInFlight = false;
+        set({ isLoadingMoreChatSessions: false });
+      }
+    }
+  },
+  setChatSessionQuery: async (query: string) => {
+    set({ chatSessionQuery: query });
+    await get().fetchChatSessionHistory();
+  },
+  updateChatSessionTitle: (id: string, title: string) => {
+    if (!get().chatSessionHistory.some((c) => c.id === id)) {
+      void get().fetchChatSessionHistory();
+      return;
+    }
+    set((state) => ({
+      chatSessionHistory: state.chatSessionHistory.map((c) =>
+        c.id === id ? { ...c, title } : c,
+      ),
+    }));
   },
   setSessionDocumentIds: (ids: string[]) => set({ sessionDocumentIds: ids }),
   setActiveDocumentInPreview: (doc: Partial<Document> | null) =>

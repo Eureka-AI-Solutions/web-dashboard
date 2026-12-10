@@ -58,28 +58,50 @@ export const ChatHistory = ({ collapsed }: ChatHistoryProps) => {
   const {
     activeChatSession,
     chatSessionHistory,
+    hasMoreChatSessions,
+    isLoadingMoreChatSessions,
+    chatSessionQuery,
     setActiveChatSession,
     fetchChatSessionHistory,
+    fetchMoreChatSessions,
+    setChatSessionQuery,
   } = useChatSession();
 
   const [isSearchFocused, setIsSearchFocused] = useState(false);
-  const [searchChatSessionsInput, setSearchChatSessionsInput] = useState("");
+  const [searchChatSessionsInput, setSearchChatSessionsInput] =
+    useState(chatSessionQuery);
   const [hoveredSessionId, setHoveredSessionId] = useState<string | null>(null);
+  const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null);
 
-  const filteredChatSessions = useMemo(() => {
-    if (!searchChatSessionsInput) return chatSessionHistory;
-    return chatSessionHistory.filter((ch) =>
-      ch.title.toLowerCase().includes(searchChatSessionsInput.toLowerCase()),
-    );
-  }, [searchChatSessionsInput, chatSessionHistory]);
+  useEffect(() => {
+    const query = searchChatSessionsInput.trim();
+    if (query === useChatSession.getState().chatSessionQuery) return;
+    const timer = setTimeout(() => setChatSessionQuery(query), 300);
+    return () => clearTimeout(timer);
+  }, [searchChatSessionsInput, setChatSessionQuery]);
+
+  // a fresh observer reports the current state right away, so pages keep
+  // loading while the sentinel stays visible and stop once the list is exhausted
+  useEffect(() => {
+    if (!sentinel || !hasMoreChatSessions || isLoadingMoreChatSessions) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) fetchMoreChatSessions();
+    });
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [
+    sentinel,
+    hasMoreChatSessions,
+    isLoadingMoreChatSessions,
+    chatSessionHistory.length,
+    fetchMoreChatSessions,
+  ]);
 
   const dateGroups = useMemo(() => {
-    if (!filteredChatSessions || filteredChatSessions.length === 0) return [];
-    return groupSessionsByDate(filteredChatSessions);
-  }, [filteredChatSessions]);
+    if (chatSessionHistory.length === 0) return [];
+    return groupSessionsByDate(chatSessionHistory);
+  }, [chatSessionHistory]);
 
-  // chatSessionHistory is always an array, so it can never stand in for
-  // "still loading"; track the first fetch explicitly.
   const [sessionsLoading, setSessionsLoading] = useState(!!user);
 
   useEffect(() => {
@@ -142,6 +164,7 @@ export const ChatHistory = ({ collapsed }: ChatHistoryProps) => {
             }}
           />
           <Input
+            value={searchChatSessionsInput}
             onChange={(e) => setSearchChatSessionsInput(e.target.value)}
             onFocus={() => setIsSearchFocused(true)}
             onBlur={(e) => {
@@ -256,9 +279,18 @@ export const ChatHistory = ({ collapsed }: ChatHistoryProps) => {
         ))
       ) : (
         <Empty
-          description="No chat sessions found"
+          description={
+            chatSessionQuery
+              ? "No chats match your search"
+              : "No chat sessions found"
+          }
           className="mt-10 w-50 h-20"
         />
+      )}
+      {hasMoreChatSessions && (
+        <div ref={setSentinel}>
+          {isLoadingMoreChatSessions && <Skeleton.ChatItem />}
+        </div>
       )}
     </motion.div>
   );

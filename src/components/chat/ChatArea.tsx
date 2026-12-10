@@ -63,6 +63,7 @@ const ChatArea = () => {
     sessionDocumentIds,
     setActiveChatSession,
     fetchChatSessionHistory,
+    updateChatSessionTitle,
     setSessionDocumentIds,
     openCitationInPreview,
   } = useChatSession();
@@ -324,7 +325,7 @@ const ChatArea = () => {
         const current = useChatSession.getState().activeChatSession;
         if (current) setActiveChatSession({ ...current, title: e.data });
 
-        fetchChatSessionHistory();
+        updateChatSessionTitle(activeChatSession.id, e.data);
       } catch (err) {
         console.error("Failed to parse title_update:", err);
       }
@@ -342,7 +343,7 @@ const ChatArea = () => {
     activeChatSession?.id,
     accessToken,
     setActiveChatSession,
-    fetchChatSessionHistory,
+    updateChatSessionTitle,
   ]);
 
   // eslint-disable-next-line react-hooks/preserve-manual-memoization
