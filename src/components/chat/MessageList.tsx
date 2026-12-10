@@ -149,14 +149,28 @@ const MessageActions: React.FC<{
   );
 };
 
+const MAX_VISIBLE_ATTACHMENTS = 6;
+
 const AttachedDocuments: React.FC<{ documents: Document[] }> = ({
   documents,
 }) => {
+  const [expanded, setExpanded] = useState(false);
+
   if (!documents || documents.length === 0) return null;
 
+  const overflow = documents.length > MAX_VISIBLE_ATTACHMENTS;
+  const visible =
+    overflow && !expanded
+      ? documents.slice(0, MAX_VISIBLE_ATTACHMENTS)
+      : documents;
+  const toggleClass =
+    "px-2 py-0.5 rounded-md bg-white/25 hover:bg-white/35 text-[0.7rem] text-white cursor-pointer";
+
   return (
-    <div className="flex flex-wrap gap-1 mb-1.5">
-      {documents.map((doc, idx) => (
+    <div
+      className={`flex flex-wrap gap-1 mb-1.5${overflow && expanded ? " max-h-40 overflow-y-auto" : ""}`}
+    >
+      {visible.map((doc, idx) => (
         <div
           key={idx}
           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/15 text-[0.7rem] text-white/85 max-w-[150px]"
@@ -167,6 +181,17 @@ const AttachedDocuments: React.FC<{ documents: Document[] }> = ({
           </span>
         </div>
       ))}
+      {overflow && (
+        <button
+          type="button"
+          onClick={() => setExpanded((e) => !e)}
+          className={toggleClass}
+        >
+          {expanded
+            ? "Show less"
+            : `+${documents.length - MAX_VISIBLE_ATTACHMENTS} more`}
+        </button>
+      )}
     </div>
   );
 };
